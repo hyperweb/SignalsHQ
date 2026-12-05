@@ -28,7 +28,7 @@ The HQ and desk pages are the same pages that ran as Claude artifacts. A small r
    - `RESEND_API_KEY` and `MAIL_FROM` (e.g. `Signals HQ <signals@signalshq.ca>`): sends sign-in links. The sending domain must be verified in Resend.
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` (optional, round two): a Google Cloud OAuth client for carl@hyperweb.ca with the `gmail.send` scope, for outreach sent as Carl (steps below).
    - `ANTHROPIC_API_KEY`, `FIRECRAWL_API_KEY`, `CRUNCHBASE_API_KEY`.
-4. **Domain.** At the registrar for signalshq.ca, add a `CNAME` record: `app` pointing to the app's `ondigitalocean.app` address (shown under Settings > Domains). DigitalOcean issues the certificate on its own.
+4. **Domain.** The app lives at app.signalshq.ca (DNS managed in DigitalOcean; signals.hyperweb.ca still works and forwards people there). At the registrar for signalshq.ca, add a `CNAME` record: `app` pointing to the app's `ondigitalocean.app` address (shown under Settings > Domains). DigitalOcean issues the certificate on its own.
 5. **First person.** In the app's Console tab, run:
    `node scripts/add-user.js carl@hyperweb.ca staff "Carl Messenger-Lehmann"`
    Then sign in at app.signalshq.ca and add everyone else from **People and access**.
