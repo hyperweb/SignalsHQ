@@ -341,7 +341,7 @@ function drawOnboard(){
   if(wiz)wireWiz();else wireSs();
 }
 
-/* ---------- self-serve sign-ups: form on signals.hyperweb.ca -> intake task -> first look -> tease nudge ---------- */
+/* ---------- self-serve sign-ups: form on app.signalshq.ca -> intake task -> first look -> tease nudge ---------- */
 const SS_STAGES={"Researching":"p-info","Needs review":"p-bad","Ready":"p-good","Held":"","Sent":"p-info","Nudged":"p-warn","Replied":"p-good","Desk queued":"p-good","Parked":"","Rejected":""};
 const SS_DEF={on:false,dailyCap:5,reviewMode:"all",senderName:"Carl Messenger-Lehmann",senderRole:"President, Hyperweb Communications",bookingLink:"https://hyperweb.ca/connect",nudgeDays:3,parkDays:7,tag:"signals-intake",ctaText:"Book 20 minutes to see the full list",revealCount:2};
 const ssCfg=()=>({...SS_DEF,...(hq.selfServe||{})});
@@ -362,7 +362,7 @@ function ssHtml(){
   const nToday=L.filter(o=>new Date(o.ss?.submittedAt||0).toLocaleDateString("en-CA",{timeZone:"America/Toronto"})===today).length;
   const cnt=st=>L.filter(o=>st.includes(o.ss?.stage)).length;
   const open=ssOpen&&onbs[ssOpen];
-  return `<section class="sect" id="ssSec"><header><div><h2>Self-serve sign-ups <span class="pill ${c.on?"p-good":""}">${c.on?"On":"Off"}</span></h2><p>Businesses sign up through the form on signals.hyperweb.ca. The intake task researches them, drafts their audience, runs a small test sweep and checks its own work. Clean drafts send on schedule; anything flagged waits for you here. Day ${+c.nudgeDays} brings the tease: ${+c.revealCount} opportunities in full, the rest greyed out.</p></div>
+  return `<section class="sect" id="ssSec"><header><div><h2>Self-serve sign-ups <span class="pill ${c.on?"p-good":""}">${c.on?"On":"Off"}</span></h2><p>Businesses sign up through the form on app.signalshq.ca. The intake task researches them, drafts their audience, runs a small test sweep and checks its own work. Clean drafts send on schedule; anything flagged waits for you here. Day ${+c.nudgeDays} brings the tease: ${+c.revealCount} opportunities in full, the rest greyed out.</p></div>
    <div class="ctl"><button class="btn sm" type="button" id="ssSetBtn">${ssSet?"Close settings":"Settings"}</button></div></header>
    ${ssSet?ssSettingsHtml(c):""}
    <div class="tiles"><div class="tile"><span>Sign-ups today</span><b>${nToday}</b><small>of ${+c.dailyCap} a day</small></div><div class="tile"><span>Need you</span><b>${cnt(["Needs review"])}</b><small>Flagged drafts</small></div><div class="tile"><span>Waiting on them</span><b>${cnt(["Sent","Nudged"])}</b><small>First look or tease sent</small></div><div class="tile"><span>Became desks</span><b>${cnt(["Replied","Desk queued"])}</b><small>Replied and set up</small></div></div>

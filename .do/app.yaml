@@ -5,8 +5,10 @@
 name: signals-hq
 region: tor
 domains:
-  - domain: signals.hyperweb.ca
+  - domain: app.signalshq.ca
     type: PRIMARY
+  - domain: signals.hyperweb.ca
+    type: ALIAS
 services:
   - name: web
     github:
@@ -25,7 +27,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: APP_URL
-        value: https://signals.hyperweb.ca
+        value: https://app.signalshq.ca
       - key: DATABASE_URL
         scope: RUN_TIME
         value: ${db.DATABASE_URL}
@@ -43,7 +45,7 @@ services:
       - key: RESEND_API_KEY
         type: SECRET
       - key: MAIL_FROM
-        value: Signals HQ <signals@signals.hyperweb.ca>
+        value: Signals HQ <signals@signalshq.ca>
       - key: ANTHROPIC_API_KEY
         type: SECRET
       - key: FIRECRAWL_API_KEY

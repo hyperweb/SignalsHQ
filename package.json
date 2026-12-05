@@ -1,7 +1,7 @@
 {
   "name": "signals-hq",
   "version": "0.1.0",
-  "description": "Signals HQ by Hyperweb: managed lead generation desks at signals.hyperweb.ca",
+  "description": "Signals HQ by Hyperweb: managed lead generation desks at app.signalshq.ca",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

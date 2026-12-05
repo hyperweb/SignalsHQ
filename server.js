@@ -38,11 +38,20 @@ app.use((req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   next();
 });
+// moved from signals.hyperweb.ca to app.signalshq.ca: people on an old address are sent to the new one,
+// while APIs on the old address (runner scripts, Stripe webhook) keep working
+const LEGACY_HOSTS = (process.env.LEGACY_HOSTS || "signals.hyperweb.ca").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+app.use((req, res, next) => {
+  if (!process.env.APP_URL || req.method !== "GET" || !LEGACY_HOSTS.includes(String(req.hostname).toLowerCase())) return next();
+  if (req.path.startsWith("/api/") || req.path === "/healthz" || req.path === "/shq.py") return next();
+  res.redirect(301, baseUrl(req) + req.originalUrl);
+});
 // state-changing API calls must come from this site
 app.use("/api", (req, res, next) => {
   if (req.method === "GET" || req.path.startsWith("/runner/")) return next();
   const origin = req.get("origin");
-  if (origin && origin.replace(/\/$/, "") !== baseUrl(req)) return res.status(403).json({ code: "permission_denied", message: "Cross-site request refused" });
+  const allowed = [baseUrl(req), `${req.protocol}://${req.get("host")}`];
+  if (origin && !allowed.includes(origin.replace(/\/$/, ""))) return res.status(403).json({ code: "permission_denied", message: "Cross-site request refused" });
   next();
 });
 

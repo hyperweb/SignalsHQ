@@ -10,8 +10,8 @@ const path = require("path");
 const dir = process.argv[2];
 const apiIdx = process.argv.indexOf("--api");
 const api = apiIdx > 0 ? process.argv[apiIdx + 1].replace(/\/$/, "") : null;
-const appUrl = (process.env.APP_URL || api || "https://signals.hyperweb.ca").replace(/\/$/, "");
-if (!dir) { console.error("Usage: node scripts/import.js <exportDir> [--api https://signals.hyperweb.ca]"); process.exit(1); }
+const appUrl = (process.env.APP_URL || api || "https://app.signalshq.ca").replace(/\/$/, "");
+if (!dir) { console.error("Usage: node scripts/import.js <exportDir> [--api https://app.signalshq.ca]"); process.exit(1); }
 
 function walk(root, space) {
   const out = [];
