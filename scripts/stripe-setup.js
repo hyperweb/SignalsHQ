@@ -34,7 +34,7 @@ const ITEMS = [
     });
     console.log(`${have ? "updated" : "created"} ${it.product}  ${lk}  ${price.id}  $${it.amount}${it.recurring ? "/month" : ""}`);
   }
-  console.log("\nNext: add a webhook endpoint at https://signals.hyperweb.ca/api/stripe/webhook for:");
+  console.log("\nNext: add a webhook endpoint at https://app.signalshq.ca/api/stripe/webhook for:");
   console.log("  checkout.session.completed, checkout.session.async_payment_succeeded, invoice.paid,");
   console.log("  invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted");
   console.log("and put its signing secret in STRIPE_WEBHOOK_SECRET.");

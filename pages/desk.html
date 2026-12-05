@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Hyperweb Signals Desk</title>
+<title>Signals Desk</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
@@ -347,7 +347,7 @@ body.client [data-hx],body.client [data-team]{display:none!important}
     <div class="ctl">
       <label class="meta" for="meSel">Working as <select class="sel" id="meSel"><option value="">Pick your name</option></select></label>
       <label class="meta" for="audSel">Audience <select class="sel" id="audSel"><option value="">All audiences</option></select></label>
-      <button class="btn viewas" type="button" id="viewAs" title="Only Hyperweb editors see this switch">See client view</button>
+      <button class="btn viewas" type="button" id="viewAs" title="Only Signals HQ editors see this switch">See client view</button>
       <button class="btn" type="button" id="sweepBtn" title="Claude searches for new buying signals for the chosen audience now">Run a sweep now</button>
     </div>
   </header>
@@ -390,8 +390,8 @@ const CB_TYPES=[["grants","Grants","Government grants, e.g. FedDev, NGen, OMAFA.
 const CB_CADENCE=["Weekly","Every two weeks","Monthly"];
 const isCB=s=>/crunchbase/i.test([s?.source,s?.sourceTool,s?.via].filter(Boolean).join(" "));
 const growthHigh=g=>g&&/high|p100/i.test([g.tier,g.label].join(" "));
-const LIC={hyperweb:"Hyperweb's Crunchbase account (managed). Clients and partners see derived insight only: the reason to reach out, the message and talking points, never exported Crunchbase records. Confirm lead-list use with Crunchbase sales before selling it.",partner:"The partner's own Crunchbase connection. Data stays under their licence; the desk supplies the targeting, scoring and messaging."};
-const TEASE_LIC="The tease shows Hyperweb's own summaries of public buying signals, written for this view. Locked opportunities never show Crunchbase or Seamless.AI records, company names, people or source links. In Sample mode, the one or two opportunities you show in full do reveal the company, website, decision maker and talking points, so pick ones that came from public news, permits or job posts rather than Crunchbase.";
+const LIC={hyperweb:"Signals HQ's Crunchbase account (managed). Clients and partners see derived insight only: the reason to reach out, the message and talking points, never exported Crunchbase records. Confirm lead-list use with Crunchbase sales before selling it.",partner:"The partner's own Crunchbase connection. Data stays under their licence; the desk supplies the targeting, scoring and messaging."};
+const TEASE_LIC="The tease shows our own summaries of public buying signals, written for this view. Locked opportunities never show Crunchbase or Seamless.AI records, company names, people or source links. In Sample mode, the one or two opportunities you show in full do reveal the company, website, decision maker and talking points, so pick ones that came from public news, permits or job posts rather than Crunchbase.";
 const CITY_REGION={"brampton":"Peel Region","mississauga":"Peel Region","caledon":"Peel Region","bolton":"Peel Region","oakville":"Halton Region","burlington":"Halton Region","milton":"Halton Region","halton hills":"Halton Region","georgetown":"Halton Region","acton":"Halton Region","toronto":"Toronto","etobicoke":"Toronto","scarborough":"Toronto","north york":"Toronto","vaughan":"York Region","concord":"York Region","woodbridge":"York Region","maple":"York Region","markham":"York Region","richmond hill":"York Region","newmarket":"York Region","aurora":"York Region","stouffville":"York Region","bradford":"Simcoe County","pickering":"Durham Region","ajax":"Durham Region","whitby":"Durham Region","oshawa":"Durham Region","bowmanville":"Durham Region","hamilton":"Hamilton area","stoney creek":"Hamilton area","ancaster":"Hamilton area","dundas":"Hamilton area","grimsby":"Niagara Region","st. catharines":"Niagara Region","st catharines":"Niagara Region","niagara falls":"Niagara Region","welland":"Niagara Region","fort erie":"Niagara Region","guelph":"Guelph and Wellington","fergus":"Guelph and Wellington","kitchener":"Waterloo Region","waterloo":"Waterloo Region","cambridge":"Waterloo Region","brantford":"Brant area","london":"Southwestern Ontario","woodstock":"Southwestern Ontario","windsor":"Southwestern Ontario","sarnia":"Southwestern Ontario","barrie":"Simcoe County","orillia":"Simcoe County","collingwood":"Simcoe County","peterborough":"Central Ontario","kingston":"Eastern Ontario","belleville":"Eastern Ontario","ottawa":"Ottawa area","sudbury":"Northern Ontario","thunder bay":"Northern Ontario","montreal":"Montreal area","laval":"Montreal area","quebec city":"Quebec City area"};
 const BIG_CITY=new Set(["toronto","ottawa","hamilton","montreal"]);
 const GENERIC=new Set("the and of for inc ltd limited corp corporation co company group holdings canada canadian international global steel metal metals electric electrical construction building buildings tools tool products industries industrial solutions systems services service supply supplies automation packaging bearings controls engineering manufacturing technologies technology tech energy health care clinic law llp partners consulting design homes home care foods food group".split(" "));
@@ -492,7 +492,7 @@ function momentsLane(){
   if(!list.length)return "";
   return `<section class="moments" aria-label="Market moments"><h2>Market moments <span class="srctag">${list.length}</span></h2>
   <p class="help" style="margin:0;font-size:13px;color:var(--muted)">Not leads. Each one is a reason to reach a whole segment you already know, such as a storm warning for your property managers.</p>
-  ${list.map(m=>`<div class="moment" data-mid="${esc(m._id)}"><div><b>${esc(m.title)}</b>${!isClientView()&&m.hqOnly?' <span class="heldtag">Hyperweb only, testing</span>':""}<p>${esc([m.area,dShort(m.date),m.sourceName].filter(Boolean).join(" · "))}${safeUrl(m.url)?` · <a href="${esc(m.url)}" target="_blank" rel="noopener">Details</a>`:""}</p>${m.detail?`<p>${esc(String(m.detail).slice(0,260))}</p>`:""}</div>
+  ${list.map(m=>`<div class="moment" data-mid="${esc(m._id)}"><div><b>${esc(m.title)}</b>${!isClientView()&&m.hqOnly?' <span class="heldtag">Team only, testing</span>':""}<p>${esc([m.area,dShort(m.date),m.sourceName].filter(Boolean).join(" · "))}${safeUrl(m.url)?` · <a href="${esc(m.url)}" target="_blank" rel="noopener">Details</a>`:""}</p>${m.detail?`<p>${esc(String(m.detail).slice(0,260))}</p>`:""}</div>
   <div class="ctl"><button class="btn sm" type="button" data-mused ${canWrite?"":"disabled"}>We acted on it</button><button class="btn sm" type="button" data-mdis ${canWrite?"":"disabled"}>Not relevant</button></div></div>`).join("")}</section>`;
 }
 function wireMoments(m){m.querySelectorAll("[data-mid]").forEach(row=>{const id=row.dataset.mid,set=st=>db.collection("moments").doc(id).update({status:st,decidedAt:nowIso(),decidedBy:"Desk"}).catch(()=>{});
@@ -542,7 +542,7 @@ function sigCard(s){
     ${s.triageNote?`<p class="why ${s.triage==="Dismiss"?"dis":""}">${esc(s.triageNote)}</p>`:""}
     ${p.need!=null?`<div class="qrow">${qm("Need",p.need)}${qm("Can pay",p.ability)}${qm("Timing",p.timing)}<span class="pill p-info">${esc(qTier(p))}</span></div>`:""}
     ${(s.teasers||[]).length||s.insight?`<details class="more"><summary>Conversation starters</summary><div class="teasers">${s.insight?`<div class="tz"><span class="k">Give first</span>${esc(s.insight)}</div>`:""}${(s.teasers||[]).map(t=>`<div class="tz"><span class="k">${esc(KIND[t.kind]||t.kind)}</span>${esc(t.hook)}<small>${t.source?(safeUrl(t.url)?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.source)}</a>`:esc(t.source)):""}</small></div>`).join("")}</div></details>`:""}
-    <div class="ctl">${s.sourceName?`<span class="srctag" title="Signal source${s.sourceCode?" · "+esc(s.sourceCode):""}">${esc(s.sourceName)}</span>`:""}${s.project?'<span class="srctag" title="A site or application. Work out who the buyer is before reaching out.">Project</span>':""}${!isClientView()&&s.hqOnly?'<span class="heldtag" title="This source is being tested. Only the Hyperweb team sees it until it goes live.">Hyperweb only, testing</span>':""}${multiAud()?audTag(s.audienceId):""}${isNewSig(s)?'<span class="newtag">From the last sweep</span>':""}${s.foundAt?`<span class="firmo">Found ${esc(dShort(s.foundAt))}</span>`:""}</div>
+    <div class="ctl">${s.sourceName?`<span class="srctag" title="Signal source${s.sourceCode?" · "+esc(s.sourceCode):""}">${esc(s.sourceName)}</span>`:""}${s.project?'<span class="srctag" title="A site or application. Work out who the buyer is before reaching out.">Project</span>':""}${!isClientView()&&s.hqOnly?'<span class="heldtag" title="This source is being tested. Only the Signals HQ team sees it until it goes live.">Team only, testing</span>':""}${multiAud()?audTag(s.audienceId):""}${isNewSig(s)?'<span class="newtag">From the last sweep</span>':""}${s.foundAt?`<span class="firmo">Found ${esc(dShort(s.foundAt))}</span>`:""}</div>
     ${st!=="Dismissed"?`<div class="ctl">${teasePicks().some(x=>x._id===s._id)?'<span class="tpill">In the tease</span>':""}<button class="pin" type="button" data-pin="show" aria-pressed="${s.teasePin===true}" ${canWrite?"":"disabled"}>Show in tease</button><button class="pin hide" type="button" data-pin="hide" aria-pressed="${s.teasePin===false}" ${canWrite?"":"disabled"}>Hide from tease</button></div>`:""}
     <div class="acts">${st==="New"?`<button class="btn primary sm" type="button" data-acc ${canWrite?"":"disabled"}>Accept as lead</button><label class="toast"><input type="checkbox" data-enrich ${ws.enrichOnAccept?"checked":""}> Find contacts</label><select class="sel" data-dr aria-label="Reason to dismiss">${DISMISS.map(r=>`<option ${r===(gf?.reason||s.suggestedReason)?"selected":""}>${r}</option>`).join("")}</select><button class="btn sm" type="button" data-dis ${canWrite?"":"disabled"}>Dismiss</button>`
       :st==="Accepted"?`<span class="toast">Accepted ${esc(dShort(s.decidedAt))}${s.decidedBy&&s.decidedBy!=="Desk"?" by "+esc(s.decidedBy):""}</span><button class="btn sm" type="button" data-open>Open lead</button>`
@@ -929,7 +929,7 @@ function teamSection(){
    <div class="teamrows">${tm.map((t,i)=>`<div class="teamrow" data-ti="${i}"><input data-tn value="${esc(t.name)}" placeholder="Name" aria-label="Name"><select class="sel" data-tr aria-label="Role">${ROLES.map(r=>`<option value="${r[0]}" ${t.role===r[0]?"selected":""}>${esc(r[1])}</option>`).join("")}</select><select class="sel" data-tp aria-label="Default play"><option value="">Role default</option>${allPlays().map(p=>`<option value="${esc(p.id)}" ${t.play===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select><select class="sel" data-tli aria-label="LinkedIn sent from"><option value="">Own LinkedIn</option>${tm.filter((x,j)=>j!==i&&x.name).map(x=>`<option value="${esc(x.name)}" ${t.liAs===x.name?"selected":""}>Sends as ${esc(x.name)}</option>`).join("")}</select><button class="btn sm ghost" type="button" data-trm>Remove</button></div>`).join("")||`<p class="muted" style="margin:0">No one added yet.</p>`}</div>
    <div class="ctl"><button class="btn sm" type="button" id="tAdd" ${canWrite?"":"disabled"}>Add a person</button></div>
    <div class="playlist">${allPlays().map(p=>`<details class="playcard"><summary><label class="ctl" style="gap:6px"><input type="checkbox" data-pon="${esc(p.id)}" ${off.has(p.id)?"":"checked"} ${canWrite?"":"disabled"}> <b>${esc(p.name)}</b></label><span class="meta">${p.role?esc((ROLES.find(r=>r[0]===p.role)||[])[1]||"")+" · ":""}${p.steps.length} steps over ${p.steps[p.steps.length-1].day} days</span></summary><p class="meta" style="margin:6px 0">${esc(p.about||"")}</p><ol class="playsteps">${p.steps.map(s=>`<li><span class="ch ch-${esc(s.ch)}">${esc(CHN[s.ch])}</span> Day ${s.day}: ${esc(s.title)}</li>`).join("")}</ol></details>`).join("")}</div>
-   <p class="meta" style="margin:0">Hyperweb tunes the steps for each desk's industry and buyer. Ask your account manager for changes.</p>
+   <p class="meta" style="margin:0">We tune the steps for each desk's industry and buyer. Ask your account manager for changes.</p>
    <div class="ctl"><button class="btn primary sm" type="button" id="pSave" ${canWrite?"":"disabled"}>Save team and plays</button><span class="toast" id="pT"></span></div></section>`;
 }
 function readTeam(){return [...document.querySelectorAll("#pForm .teamrow")].map(r=>({name:r.querySelector("[data-tn]").value.trim(),role:r.querySelector("[data-tr]").value,play:r.querySelector("[data-tp]").value,liAs:r.querySelector("[data-tli]")?.value||""}));}
@@ -1180,7 +1180,7 @@ function drawSetup(){
     <label>Quebec<select id="k_quebec"><option value="exclude" ${quebecPolicy()==="exclude"?"selected":""}>Exclude Quebec from sweeps (default)</option><option value="bilingual" ${quebecPolicy()==="bilingual"?"selected":""}>Include Quebec, outreach French first</option></select></label>
     <p class="muted" style="margin:0;font-size:13px;align-self:end">Quebec expects commercial messages in French and has its own privacy law. Only include it when this client has someone who reads French and can handle the follow-up. Check the rules with a lawyer before turning it on.</p>
    </div></section>
-  <section class="sect"><header><div><h2>Delivery and schedule</h2><p>Where accepted leads go and when the desk sweeps. Hyperweb sets these up for managed workspaces.</p></div></header>
+  <section class="sect"><header><div><h2>Delivery and schedule</h2><p>Where accepted leads go and when the desk sweeps. We set these up for managed workspaces.</p></div></header>
    <div class="f">
     <label>Workspace name<input id="w_name" value="${esc(ws.name)}"></label>
     <label>Workspace type<select id="w_type">${["Internal","Agency partner","Client"].map(x=>`<option ${x===ws.type?"selected":""}>${x}</option>`).join("")}</select></label>
@@ -1193,10 +1193,10 @@ function drawSetup(){
     <label>Weekly digest to <small>emails, one per line</small><textarea id="w_digest" style="min-height:56px">${esc((ws.digestTo||[]).join("\n"))}</textarea></label>
     <label>Monthly Seamless.AI credit budget<input type="number" id="w_creditBudget" min="0" value="${+ws.creditBudget||0}"></label>
     <fieldset class="full"><legend>Crunchbase licence</legend>
-     <label><input type="radio" name="w_lic" value="hyperweb" ${(ws.crunchbase?.licence||"hyperweb")==="hyperweb"?"checked":""}> Hyperweb's Crunchbase account (managed)</label>
+     <label><input type="radio" name="w_lic" value="hyperweb" ${(ws.crunchbase?.licence||"hyperweb")==="hyperweb"?"checked":""}> Signals HQ's Crunchbase account (managed)</label>
      <label><input type="radio" name="w_lic" value="partner" ${ws.crunchbase?.licence==="partner"?"checked":""}> Partner's own Crunchbase connection</label>
      <p class="lic" style="flex-basis:100%">${esc(LIC[ws.crunchbase?.licence||"hyperweb"])}</p></fieldset>
-    <label>Crunchbase data tokens a month for this desk <small>Hyperweb's account is shared by every managed desk</small><input type="number" id="w_cbBudget" min="0" step="1000" value="${+ws.crunchbase?.tokenBudget||0}"></label>
+    <label>Crunchbase data tokens a month for this desk <small>Signals HQ's account is shared by every managed desk</small><input type="number" id="w_cbBudget" min="0" step="1000" value="${+ws.crunchbase?.tokenBudget||0}"></label>
     <label>Partner's Crunchbase account <small>who connected it, if partner licence</small><input id="w_cbOwner" value="${esc(ws.crunchbase?.connectedBy||"")}"></label>
     <fieldset class="full"><legend>On accept</legend><label><input type="checkbox" id="w_enrichOnAccept" ${ws.enrichOnAccept?"checked":""}> Look up contacts by default (spends credits)</label></fieldset>
    </div></section>
@@ -1234,7 +1234,7 @@ function drawMarket(){
    <div class="tile"><span>Crunchbase signals</span><b>${cbSig.length}</b><small>${cbSig.filter(s=>(s.status||"New")==="New").length} waiting for a decision</small></div>
    <div class="tile"><span>Audiences using it</span><b>${Object.values(auds).filter(a=>!a.removed&&a.crunchbase?.on).length}</b><small>of ${Object.values(auds).filter(a=>!a.removed).length}</small></div>
    <div class="tile"><span>Data tokens this month</span><b>${(+ws.crunchbase?.tokensMonth||0).toLocaleString("en-CA")}</b><small>${ws.crunchbase?.tokenBudget?"of "+(+ws.crunchbase.tokenBudget).toLocaleString("en-CA")+" for this desk":"No desk budget set"}</small></div>
-   <div class="tile"><span>Licence</span><b style="font-size:18px">${lic==="partner"?"Partner's own":"Hyperweb managed"}</b><small>Change under Messaging and delivery</small></div></div>
+   <div class="tile"><span>Licence</span><b style="font-size:18px">${lic==="partner"?"Partner's own":"Signals HQ managed"}</b><small>Change under Messaging and delivery</small></div></div>
   ${list.length?list.map(a=>{const c=a.crunchbase||{}, b=a.marketBrief||{}, w=a.competitorWatch||{};
    return `<section class="sect" data-mk="${esc(a._id)}"><header><div><h2>${esc(a.name)} ${c.template?'<span class="pill">Template</span>':""}</h2><p>${c.on?`Crunchbase: ${esc((c.types||[]).map(k=>(CB_TYPES.find(x=>x[0]===k)||[0,k])[1]).join(", ")||"no signal types picked")} · ${esc((c.regions||[]).join(", ")||"no region")} · ${esc(c.size||"any size")} · last ${+c.lookbackDays||90} days · ${esc(c.cadence||"Weekly")}`:"Crunchbase is off for this audience. Turn it on in Audiences."}${safeUrl(c.searchUrl)?` · <a href="${esc(c.searchUrl)}" target="_blank" rel="noopener">saved search</a>`:""}</p></div>
     <div class="ctl"><button class="btn sm" type="button" data-q="cbSweep" ${canWrite&&c.on&&!c.template?"":"disabled"}>${pend("cbSweep")?"Crunchbase run queued":"Run Crunchbase now"}</button><button class="btn sm" type="button" data-q="marketBrief" ${canWrite&&!c.template?"":"disabled"}>Refresh market brief</button><span class="toast" data-t></span></div></header>
@@ -1436,7 +1436,7 @@ function teaseEmail(){
 <p>${esc(intro)}</p>
 <ol style="padding-left:20px">${items.map(x=>`<li style="margin:0 0 12px"><b>${esc(x.line)}</b><br><span style="color:#5a6475;font-size:13px">${esc(x.meta)}</span></li>`).join("")}</ol>
 ${lock?`<p>${esc(lock)}</p>`:""}
-<p><a href="${esc(c.ctaUrl)}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:6px;font-weight:bold">${esc(c.ctaText)}</a></p>
+<p><a href="${esc(c.ctaUrl)}" style="display:inline-block;background:#3BFF8C;color:#030A14;text-decoration:none;padding:11px 20px;border-radius:999px;font-weight:bold">${esc(c.ctaText)}</a></p>
 <p>${esc(sender)}</p>
 <p style="color:#5a6475;font-size:12px;border-top:1px solid #d3d9e2;padding-top:10px">${esc(foot)}<br>${esc(opt)}</p></div>`;
   return {subject,text,html};
@@ -1571,7 +1571,7 @@ function drawPlanDlg(reason){
     d.innerHTML=`<div class="pdh"><div><h2 id="pdTitle">Choose a plan</h2><p class="sub">Every plan includes a set number of qualified leads a month. Signals are always free.</p></div><button class="btn sm ghost" type="button" data-x aria-label="Close">Close</button></div>
     <div class="pdb"><div class="pcards">${cat.plans.map(p=>`<div class="pcard ${p.id==="growth"?"rec":""}"><h3>${esc(p.name)}${p.id==="growth"?'<span class="rtag">Recommended</span>':""}</h3><div class="big">${p.leads} <small>leads a month</small></div><p>${$$money(p.price)} a month, plus a one-time ${$$money(1500)} setup</p>
       ${cat.stripe&&canWrite?`<button class="btn ${p.id==="growth"?"primary":""}" type="button" data-sub="${p.id}">Start ${esc(p.name)}</button>`:""}</div>`).join("")}</div>
-    ${cat.stripe?"":`<p class="pmsg">Card payments aren't switched on yet. Hyperweb sets up your plan.</p>`}
+    ${cat.stripe?"":`<p class="pmsg">Card payments aren't switched on yet. We set up your plan.</p>`}
     ${staff?staffHtml():""}<p class="pmsg" id="pdMsg"></p></div>`;
     wirePlanDlg();return;
   }
@@ -1601,7 +1601,7 @@ function drawPlanDlg(reason){
   wirePlanDlg();
 }
 function staffHtml(){
-  return `<div class="pstaff"><b>Hyperweb team</b>
+  return `<div class="pstaff"><b>Signals HQ team</b>
    <div class="row"><label>Plan<select id="psPlan"><option value="">Choose</option>${["starter","growth","scale"].map(k=>`<option value="${k}" ${plan?.plan===k?"selected":""}>${k[0].toUpperCase()+k.slice(1)}</option>`).join("")}<option value="custom" ${plan?.plan==="custom"?"selected":""}>Custom</option><option value="none">No plan (stop metering)</option></select></label>
     <label>Custom leads<input id="psLeads" type="number" min="1" style="width:90px" value="${plan?.plan==="custom"?plan.monthlyLeads:""}"></label><label>Custom price<input id="psPrice" type="number" min="0" style="width:100px" value="${plan?.plan==="custom"?plan.monthlyPrice:""}"></label>
     ${plan?"":`<label>Starts<input id="psStart" type="date"></label>`}<button class="btn sm" type="button" data-ps>Save plan, no charge</button></div>
@@ -1614,7 +1614,7 @@ function wirePlanDlg(){
   const run=async(fn,okMsg)=>{msg("Working…");try{const j=await fn();if(j.url){location.href=j.url;return;}if(j.status!==undefined){plan=j.status;}msg(j.message||okMsg||"Done.");planPend=null;drawPlan();drawPlanDlg();msg(j.message||okMsg||"Done.");if(planShowHist)loadHist();}catch(e){msg(e.message);}};
   d.querySelectorAll("[data-sub]").forEach(b=>b.onclick=()=>run(()=>papi("POST","/plan/subscribe",{plan:b.dataset.sub,setup:$("psSetup")?.value||"full"})));
   d.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{const nx=plan.next;planPend={label:`Upgrade to ${nx.name}: pay ${$$money(nx.upgradeCost)} today and get ${nx.extraLeadsNow} more leads now. From ${pDate(plan.renews)} you pay ${$$money(nx.price)} a month.`,go:()=>papi("POST","/plan/upgrade",{to:nx.id}),ok:`You're on ${nx.name}.`};drawPlanDlg();});
-  d.querySelectorAll("[data-top]").forEach(b=>b.onclick=()=>{const n=+b.dataset.top;planPend={label:`Add ${n} leads for ${$$money(n*plan.topupPrice)}${planCat?.stripe?"":". Hyperweb adds this to your next invoice"}.`,go:()=>papi("POST","/plan/topup",{block:n}),ok:`${n} leads added.`};drawPlanDlg();});
+  d.querySelectorAll("[data-top]").forEach(b=>b.onclick=()=>{const n=+b.dataset.top;planPend={label:`Add ${n} leads for ${$$money(n*plan.topupPrice)}${planCat?.stripe?"":". We'll add this to your next invoice"}.`,go:()=>papi("POST","/plan/topup",{block:n}),ok:`${n} leads added.`};drawPlanDlg();});
   d.querySelector("[data-go]")?.addEventListener("click",()=>{const p=planPend;run(p.go,p.ok);});
   d.querySelector("[data-back]")?.addEventListener("click",()=>{planPend=null;drawPlanDlg();});
   d.querySelector("[data-portal]")?.addEventListener("click",planPortal);

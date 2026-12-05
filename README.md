@@ -1,6 +1,6 @@
 # Signals HQ
 
-Hyperweb's managed lead generation desks, served from **signals.hyperweb.ca** instead of claude.ai.
+Hyperweb's managed lead generation desks, served from **app.signalshq.ca** instead of claude.ai. The old address, signals.hyperweb.ca, stays attached as an alias: pages redirect to the new address, while the API, Stripe webhook and runner helper keep answering there until everything points at the new one (see `OLD_HOSTS` in server.js).
 
 The HQ and desk pages are the same pages that ran as Claude artifacts. A small runtime (`public/claude-shim.js`) gives them the `window.claude.use(...)` API they were built on, backed by this server:
 
@@ -25,13 +25,13 @@ The HQ and desk pages are the same pages that ran as Claude artifacts. A small r
 2. **App.** Apps > Create App > GitHub > `hyperweb/SignalsHQ`, branch `main`. Then Settings > App Spec > Edit, and paste `.do/app.yaml`. This attaches the database, sets the region to Toronto and adds the domain.
 3. **Secrets.** In the app's Settings > Environment Variables, fill in each `SECRET`:
    - `RUNNER_TOKEN`: any random string of 40+ characters (e.g. from a password manager). The Claude runner uses it.
-   - `RESEND_API_KEY` and `MAIL_FROM` (e.g. `Signals HQ <signals@signals.hyperweb.ca>`): sends sign-in links. The sending domain must be verified in Resend.
+   - `RESEND_API_KEY` and `MAIL_FROM` (e.g. `Signals HQ <signals@signalshq.ca>`): sends sign-in links. The sending domain must be verified in Resend.
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` (optional, round two): a Google Cloud OAuth client for carl@hyperweb.ca with the `gmail.send` scope, for outreach sent as Carl (steps below).
    - `ANTHROPIC_API_KEY`, `FIRECRAWL_API_KEY`, `CRUNCHBASE_API_KEY`.
-4. **Domain.** At the registrar for hyperweb.ca, add a `CNAME` record: `signals` pointing to the app's `ondigitalocean.app` address (shown under Settings > Domains). DigitalOcean issues the certificate on its own.
+4. **Domain.** At the registrar for signalshq.ca, add a `CNAME` record: `app` pointing to the app's `ondigitalocean.app` address (shown under Settings > Domains). DigitalOcean issues the certificate on its own.
 5. **First person.** In the app's Console tab, run:
    `node scripts/add-user.js carl@hyperweb.ca staff "Carl Messenger-Lehmann"`
-   Then sign in at signals.hyperweb.ca and add everyone else from **People and access**.
+   Then sign in at app.signalshq.ca and add everyone else from **People and access**.
 
 Until `RESEND_API_KEY` is in, sign-in links are written to the app's runtime log instead of emailed.
 
@@ -47,7 +47,7 @@ Until `RESEND_API_KEY` is in, sign-in links are written to the app's runtime log
 `scripts/import.js` loads an export of the claude.ai pages' data (HQ plus each desk) and points desk links at this app. Claude produces the export, so the final move happens at cutover, after which the runner writes here instead.
 
 ```
-RUNNER_TOKEN=... node scripts/import.js ./export --api https://signals.hyperweb.ca
+RUNNER_TOKEN=... node scripts/import.js ./export --api https://app.signalshq.ca
 ```
 
 ## Runner API
@@ -151,7 +151,7 @@ Each client desk can have a plan. A desk with no plan (Hyperweb's own desks) isn
 Without Stripe keys, purchases are added straight away and wait in People and access as To invoice (bill them in QuickBooks Online Canada). With Stripe:
 
 1. `STRIPE_SECRET_KEY=sk_test_... node scripts/stripe-setup.js` creates the products and CAD prices (plans, setup fee $1,500, pilot setup $750, extra lead $125). Run it again with the live key when ready.
-2. Stripe Dashboard > Developers > Webhooks > add `https://signals.hyperweb.ca/api/stripe/webhook` with: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`.
+2. Stripe Dashboard > Developers > Webhooks > add `https://app.signalshq.ca/api/stripe/webhook` with: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`.
 3. In the app's environment: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and either `STRIPE_AUTOMATIC_TAX=true` (if Stripe Tax is set up) or `STRIPE_TAX_RATE_ID` (an HST tax rate made in Stripe).
 4. Turn on the Customer portal (Settings > Billing > Customer portal) so clients can update their card and see invoices.
 

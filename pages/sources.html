@@ -1,6 +1,6 @@
 <main class="src">
 <div class="head">
-  <div><h1>Signal sources</h1><p class="muted">Every source Hyperweb listens to, managed here apart from the desks. Packs bundle sources; each desk gets the packs you tick, with its own territory and overrides. Sources in Testing reach desks as Hyperweb only, so clients never see them until you set them Live.</p></div>
+  <div><h1>Signal sources</h1><p class="muted">Every source Signals HQ listens to, managed here apart from the desks. Packs bundle sources; each desk gets the packs you tick, with its own territory and overrides. Sources in Testing reach only the team view of desks, so clients never see them until you set them Live.</p></div>
   <button class="btn primary" type="button" id="newSrc">New source</button>
 </div>
 <nav class="tabs" role="tablist">
@@ -85,7 +85,7 @@ function drawCatalog(){
   const list=D.sources.filter(s=>stF==="all"||(stF==="active"?["Testing","Live"].includes(s.status):s.status===stF));
   const packsOf=id=>D.packs.filter(p=>p.sources.includes(id)).map(p=>p.name);
   $("#view").innerHTML=`
-  <div class="stats">${[["Live","Live, reaching clients"],["Testing","Testing, Hyperweb only"],["Draft","Draft, not running"],["Paused","Paused"]].map(([k,l])=>`<div class="stat"><b>${by(k)}</b><span>${l}</span></div>`).join("")}
+  <div class="stats">${[["Live","Live, reaching clients"],["Testing","Testing, Team only"],["Draft","Draft, not running"],["Paused","Paused"]].map(([k,l])=>`<div class="stat"><b>${by(k)}</b><span>${l}</span></div>`).join("")}
     <div class="stat"><b>${Object.values(D.score).reduce((a,s)=>a+s.held,0)}</b><span>Items held for the team</span></div></div>
   <div class="fbar">${[["active","Running"],["Live","Live"],["Testing","Testing"],["Draft","Draft"],["Paused","Paused"],["Retired","Retired"],["all","All"]].map(([k,l])=>`<button class="chip" data-sf="${k}" aria-pressed="${stF===k}">${l}</button>`).join("")}</div>
   ${list.length?`<div class="cards">${list.map(s=>{const sc=D.score[s.id]||{},lr=sc.lastRun,serverRun=D.meta.methods?.[s.method]?.server;
@@ -169,7 +169,7 @@ async function showPool(id){
   const dn=d=>(M?.desks||[]).find(x=>x.id===d)?.name||d;
   openDrawer(`<div class="row" style="justify-content:space-between"><h2 id="dTitle">${esc(srcName(id))}</h2><button class="btn" data-close>Close</button></div>
   <div class="box"><h3>Recent runs</h3>${r.runs.length?`<div class="wrapx"><table class="tbl"><thead><tr><th>When</th><th>Desk</th><th>Found</th><th>New</th><th>Kept</th><th>Sent</th><th>Note</th></tr></thead><tbody>${r.runs.slice(0,12).map(x=>`<tr><td>${esc(when(x.started_at))}<br><small>${esc(x.trigger)}</small></td><td>${esc(x.scope?dn(x.scope):"All")}</td><td>${x.found}</td><td>${x.new_items}</td><td>${x.kept}</td><td>${x.delivered}</td><td>${x.status==="error"?`<span style="color:var(--bad)">${esc(x.error)}</span>`:esc(x.note)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="help">No runs yet.</p>`}</div>
-  <div class="box"><h3>Items in the pool</h3>${p.items.length?`<div class="wrapx"><table class="tbl"><thead><tr><th>Item</th><th>Area</th><th>Found</th><th>Went to</th></tr></thead><tbody>${p.items.map(i=>`<tr class="${i.dropped?"dropped":""}"><td><b>${esc(i.company||i.title)}</b>${i.company?`<br>${esc(i.title)}`:""}${i.detail?`<br><small>${esc(i.detail.slice(0,220))}</small>`:""}${/^https:/.test(i.url)?`<br><small><a href="${esc(i.url)}" target="_blank" rel="noopener">Source link</a></small>`:""}</td><td>${esc(i.area)}</td><td>${esc(when(i.found_at))}</td><td>${i.dropped?`<small>Held back: ${esc(i.dropped)}</small>`:i.sent.length?i.sent.map(s=>`${esc(dn(s.desk))}${s.held?' <span class="pill e-hyperweb">Hyperweb only</span>':""}`).join("<br>"):"<small>No desk matched</small>"}</td></tr>`).join("")}</tbody></table></div>`:`<p class="help">Nothing found yet.</p>`}</div>`);
+  <div class="box"><h3>Items in the pool</h3>${p.items.length?`<div class="wrapx"><table class="tbl"><thead><tr><th>Item</th><th>Area</th><th>Found</th><th>Went to</th></tr></thead><tbody>${p.items.map(i=>`<tr class="${i.dropped?"dropped":""}"><td><b>${esc(i.company||i.title)}</b>${i.company?`<br>${esc(i.title)}`:""}${i.detail?`<br><small>${esc(i.detail.slice(0,220))}</small>`:""}${/^https:/.test(i.url)?`<br><small><a href="${esc(i.url)}" target="_blank" rel="noopener">Source link</a></small>`:""}</td><td>${esc(i.area)}</td><td>${esc(when(i.found_at))}</td><td>${i.dropped?`<small>Held back: ${esc(i.dropped)}</small>`:i.sent.length?i.sent.map(s=>`${esc(dn(s.desk))}${s.held?' <span class="pill e-hyperweb">Team only</span>':""}`).join("<br>"):"<small>No desk matched</small>"}</td></tr>`).join("")}</tbody></table></div>`:`<p class="help">Nothing found yet.</p>`}</div>`);
 }
 
 /* ---------- packs ---------- */
@@ -193,11 +193,11 @@ function drawAccess(){
   if(!M.desks.length){$("#view").innerHTML='<div class="empty">No desks yet. Create desks in HQ first.</div>';return;}
   if(!M.desks.some(d=>d.id===curDesk))curDesk=M.desks[0].id;
   const d=M.desks.find(x=>x.id===curDesk), st=d.settings||{};
-  const eff=k=>({on:"On",hyperweb:"Hyperweb only",off:"Off"})[k];
+  const eff=k=>({on:"On",hyperweb:"Team only",off:"Off"})[k];
   const all=M.sources.filter(s=>s.status!=="Retired").map(s=>({s,c:M.cells[`${d.id}|${s.id}`]})), nDraft=all.filter(x=>["Draft","Paused"].includes(x.s.status)).length, cells=showDrafts?all:all.filter(x=>!["Draft","Paused"].includes(x.s.status));
   $("#view").innerHTML=`
   <div class="row"><label style="min-width:280px">Desk<select id="deskSel">${M.desks.map(x=>`<option value="${esc(x.id)}" ${x.id===curDesk?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
-    <span class="help">${all.filter(x=>x.c.effective==="on").length} sources on, ${all.filter(x=>x.c.effective==="hyperweb").length} Hyperweb only</span>
+    <span class="help">${all.filter(x=>x.c.effective==="on").length} sources on, ${all.filter(x=>x.c.effective==="hyperweb").length} Team only</span>
     ${nDraft?`<label class="checks" style="margin-left:auto"><span style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="shDr" ${showDrafts?"checked":""} style="width:auto"> Show ${nDraft} draft or paused source${nDraft===1?"":"s"}</span></label>`:""}</div>
   <form class="box" id="deskForm"><h3>${esc(d.name)}: packs and territory</h3>
     <div class="checks">${M.packs.map(p=>`<label><input type="checkbox" name="pack" value="${esc(p.id)}" ${d.packs.includes(p.id)?"checked":""}> ${esc(p.name)}</label>`).join("")||'<span class="help">No packs yet.</span>'}</div>
@@ -212,7 +212,7 @@ function drawAccess(){
     <td><textarea name="params" rows="2" spellcheck="false">${Object.keys(c.params||{}).length?esc(JSON.stringify(c.params)):""}</textarea></td>
     <td><input name="cap" type="number" min="0" style="width:90px" value="${c.daily_cap??""}"></td>
     <td><button class="btn sm" data-save>Save</button><br><small data-t></small></td></tr>`).join("")}</tbody></table></div>
-  <p class="help">On means the client sees it. Hyperweb only means the desk's team view shows it with a Testing tag and the client view never does. A source in Testing is always Hyperweb only, whatever is set here.</p>`;
+  <p class="help">On means the client sees it. Team only means the desk's team view shows it with a Testing tag and the client view never does. A source in Testing is always Team only, whatever is set here.</p>`;
   $("#deskSel").onchange=e=>{curDesk=e.target.value;remember();drawAccess();};
   const sd=$("#shDr"); if(sd)sd.onchange=()=>{showDrafts=sd.checked;drawAccess();};
   $("#deskForm").onsubmit=async e=>{e.preventDefault();const f=e.target,t=f.querySelector("[data-t]");t.textContent="Saving…";

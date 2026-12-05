@@ -187,7 +187,7 @@ tr.dim td{opacity:.6}
 <div class="wrap">
   <header class="mast">
     <div class="who">
-      <span class="eyebrow">Hyperweb · managed lead generation</span>
+      <span class="eyebrow">Managed lead generation</span>
       <h1>Signals HQ</h1>
       <span class="meta" id="hqMeta">Loading desks…</span>
     </div>
@@ -221,8 +221,8 @@ const saveErr=e=>e?.code==="stale"?String(e.message):(e&&(e.code==="invalid_argu
 const CCR="Claude Code Remote";
 const SIZES=["1 - 10","11 - 50","51 - 200","201 - 500","501 - 1000","1001 - 5000"];
 const OWNERS=[["carl@hyperweb.ca","Carl"],["toby@hyperweb.ca","Toby"],["terry@hyperweb.ca","Terry"],["kerin@hyperweb.ca","Kerin"]];
-const LIC_LABEL={hyperweb:"Hyperweb managed",partner:"Partner's own"};
-const LIC_TEXT={hyperweb:"Hyperweb's Crunchbase account (managed). The desk delivers derived insight only: why now, the message and talking points, never exported Crunchbase records. Confirm lead-list use with Crunchbase sales before selling it.",partner:"The partner's own Crunchbase connection. Data stays under their licence and does not draw on Hyperweb's allowance."};
+const LIC_LABEL={hyperweb:"Signals HQ managed",partner:"Partner's own"};
+const LIC_TEXT={hyperweb:"Signals HQ's Crunchbase account (managed). The desk delivers derived insight only: why now, the message and talking points, never exported Crunchbase records. Confirm lead-list use with Crunchbase sales before selling it.",partner:"The partner's own Crunchbase connection. Data stays under their licence and does not draw on Signals HQ's allowance."};
 const cbOf=d=>d.crunchbase||{};
 const GONE=["Archived","Delete requested"], isGone=d=>GONE.includes(d.status);
 const isTemplate=d=>!!d.url&&d.url===hq.settings?.templateUrl;
@@ -330,7 +330,7 @@ function drawDesks(){
 function drawOnboard(){
   const m=$("main"), list=Object.values(onbs).filter(o=>o.status!=="Discarded").sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
   m.innerHTML=`${wiz?wizHtml():ssHtml()}
-  <section class="sect"><header><div><h2>Workspaces in onboarding</h2><p>When you approve a draft, the runner creates the desk from the Hyperweb template, loads the audience and messaging pack, and registers it here. Share the new desk with the customer from its Share menu.</p></div>${wiz?"":`<button class="btn primary" type="button" id="onbNew" ${canWrite?"":"disabled"}>Onboard a workspace</button>`}</header>
+  <section class="sect"><header><div><h2>Workspaces in onboarding</h2><p>When you approve a draft, the runner creates the desk from the template desk, loads the audience and messaging pack, and registers it here. Share the new desk with the customer from its Share menu.</p></div>${wiz?"":`<button class="btn primary" type="button" id="onbNew" ${canWrite?"":"disabled"}>Onboard a workspace</button>`}</header>
   ${list.length?`<div class="tablebox"><table style="min-width:640px"><thead><tr><th>Workspace</th><th>Status</th><th>Owner</th><th>Started</th><th>Note</th><th></th></tr></thead><tbody>${list.map(o=>`<tr><td><span class="name">${esc(o.name)}</span><span class="dom">${esc(o.type)} · ${esc(o.website||"")}</span></td><td><span class="pill ${o.status==="Done"?"p-good":o.status==="Failed"?"p-bad":o.status==="Draft"?"":"p-warn"}">${esc(o.status)}</span>${o.status==="Draft"&&o.clientAsk?.status?` <span class="pill ${o.clientAsk.status==="Answered"?"p-good":"p-info"}">${esc(o.clientAsk.status==="Sent"?"Waiting on client":o.clientAsk.status==="Partly answered"?"Client partly answered":"Client answered")}</span>`:""}</td><td class="meta">${esc((OWNERS.find(x=>x[0]===o.owner)||[0,o.owner||"–"])[1])}</td><td class="meta">${esc(dShort(o.createdAt))}</td><td class="meta">${esc(o.note||"")}</td><td>${o.status==="Draft"?`<button class="btn sm" type="button" data-resume="${esc(o._id)}">Continue</button> `:""}${["Draft","Failed","Queued"].includes(o.status)?`<button class="btn sm ghost" type="button" data-discard="${esc(o._id)}" ${canWrite?"":"disabled"}>${o.status==="Queued"?"Cancel":"Discard"}</button>`:""}${o.status==="Draft"||o.status==="Failed"||o.status==="Queued"?"":safeUrl(o.deskUrl)?`<a class="btn sm" href="${esc(o.deskUrl)}" target="_blank" rel="noopener">Open desk</a>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted" style="margin:0">Nothing in onboarding.</p>`}</section>`;
   const nb=$("onbNew"); if(nb)nb.onclick=startWiz;
   autoCheckReplies();
@@ -341,9 +341,9 @@ function drawOnboard(){
   if(wiz)wireWiz();else wireSs();
 }
 
-/* ---------- self-serve sign-ups: form on signals.hyperweb.ca -> intake task -> first look -> tease nudge ---------- */
+/* ---------- self-serve sign-ups: form on app.signalshq.ca -> intake task -> first look -> tease nudge ---------- */
 const SS_STAGES={"Researching":"p-info","Needs review":"p-bad","Ready":"p-good","Held":"","Sent":"p-info","Nudged":"p-warn","Replied":"p-good","Desk queued":"p-good","Parked":"","Rejected":""};
-const SS_DEF={on:false,dailyCap:5,reviewMode:"all",senderName:"Carl Messenger-Lehmann",senderRole:"President, Hyperweb Communications",bookingLink:"https://hyperweb.ca/connect",nudgeDays:3,parkDays:7,tag:"signals-intake",ctaText:"Book 20 minutes to see the full list",revealCount:2};
+const SS_DEF={on:false,dailyCap:5,reviewMode:"all",senderName:"Carl Messenger-Lehmann",senderRole:"Signals HQ",bookingLink:"https://hyperweb.ca/connect",nudgeDays:3,parkDays:7,tag:"signals-intake",ctaText:"Book 20 minutes to see the full list",revealCount:2};
 const ssCfg=()=>({...SS_DEF,...(hq.selfServe||{})});
 let ssOpen=null, ssSet=false;
 const etTime=x=>{const d=new Date(x);return isNaN(d)?"":d.toLocaleString("en-CA",{timeZone:"America/Toronto",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});};
@@ -362,7 +362,7 @@ function ssHtml(){
   const nToday=L.filter(o=>new Date(o.ss?.submittedAt||0).toLocaleDateString("en-CA",{timeZone:"America/Toronto"})===today).length;
   const cnt=st=>L.filter(o=>st.includes(o.ss?.stage)).length;
   const open=ssOpen&&onbs[ssOpen];
-  return `<section class="sect" id="ssSec"><header><div><h2>Self-serve sign-ups <span class="pill ${c.on?"p-good":""}">${c.on?"On":"Off"}</span></h2><p>Businesses sign up through the form on signals.hyperweb.ca. The intake task researches them, drafts their audience, runs a small test sweep and checks its own work. Clean drafts send on schedule; anything flagged waits for you here. Day ${+c.nudgeDays} brings the tease: ${+c.revealCount} opportunities in full, the rest greyed out.</p></div>
+  return `<section class="sect" id="ssSec"><header><div><h2>Self-serve sign-ups <span class="pill ${c.on?"p-good":""}">${c.on?"On":"Off"}</span></h2><p>Businesses sign up through the form on app.signalshq.ca. The intake task researches them, drafts their audience, runs a small test sweep and checks its own work. Clean drafts send on schedule; anything flagged waits for you here. Day ${+c.nudgeDays} brings the tease: ${+c.revealCount} opportunities in full, the rest greyed out.</p></div>
    <div class="ctl"><button class="btn sm" type="button" id="ssSetBtn">${ssSet?"Close settings":"Settings"}</button></div></header>
    ${ssSet?ssSettingsHtml(c):""}
    <div class="tiles"><div class="tile"><span>Sign-ups today</span><b>${nToday}</b><small>of ${+c.dailyCap} a day</small></div><div class="tile"><span>Need you</span><b>${cnt(["Needs review"])}</b><small>Flagged drafts</small></div><div class="tile"><span>Waiting on them</span><b>${cnt(["Sent","Nudged"])}</b><small>First look or tease sent</small></div><div class="tile"><span>Became desks</span><b>${cnt(["Replied","Desk queued"])}</b><small>Replied and set up</small></div></div>
@@ -385,7 +385,7 @@ function ssSettingsHtml(c){
    <label>Tease nudge after (days)<input type="number" id="ss_nd" min="1" max="14" value="${+c.nudgeDays}"></label>
    <label>Park after the nudge (days)<input type="number" id="ss_pd" min="1" max="30" value="${+c.parkDays}"></label>
    <label>Shown in full in the tease<select id="ss_rv">${[1,2,3].map(n=>`<option ${n===+c.revealCount?"selected":""}>${n}</option>`).join("")}</select></label>
-   <p class="muted full" style="margin:0;font-size:13px">First looks go out 2 to 4 hours after sign-up on weekdays before 3:00 pm, otherwise by 10:00 am the next business day. The headline always uses the real number of matched opportunities. Emails are sent from your Gmail and carry the CASL footer from the Hyperweb desk.${c.taskId?"":" The intake task isn't linked yet."}</p>
+   <p class="muted full" style="margin:0;font-size:13px">First looks go out 2 to 4 hours after sign-up on weekdays before 3:00 pm, otherwise by 10:00 am the next business day. The headline always uses the real number of matched opportunities. Emails are sent from your Gmail and carry the CASL footer from the template desk.${c.taskId?"":" The intake task isn't linked yet."}</p>
    <div class="ctl full"><button class="btn primary sm" type="button" id="ssSave" ${canWrite?"":"disabled"}>Save settings</button><span class="toast" id="ssT"></span></div></div>`;
 }
 function ssDetailHtml(o,c){
@@ -487,10 +487,10 @@ function wizHtml(){
    <div class="f"><label>Business name<input id="w_name" value="${esc(w.name)}"></label>
    <label>Website<input id="w_web" value="${esc(w.website)}" placeholder="https://"></label>
    <label>Type<select id="w_type">${["Client","Agency partner","Internal"].map(x=>`<option ${x===w.type?"selected":""}>${x}</option>`).join("")}</select></label>
-   <label>Hyperweb owner<select id="w_owner">${OWNERS.map(o=>`<option value="${o[0]}" ${o[0]===w.owner?"selected":""}>${o[1]}</option>`).join("")}</select></label>
+   <label>Owner<select id="w_owner">${OWNERS.map(o=>`<option value="${o[0]}" ${o[0]===w.owner?"selected":""}>${o[1]}</option>`).join("")}</select></label>
    <label>Company LinkedIn page <small>optional, helps Claude find the right company</small><input id="w_li" value="${esc(w.linkedin||"")}" placeholder="https://www.linkedin.com/company/..."></label>
    <label>Key people <small>optional, names or LinkedIn profile links, one per line</small><textarea id="w_people" style="min-height:56px" placeholder="Dana Ruiz, Owner">${esc((w.people||[]).join("\n"))}</textarea></label>
-   <fieldset class="full"><legend>Research</legend><label><input type="checkbox" id="w_cb" ${w.useCb!==false?"checked":""}> Include a Crunchbase lookup (about 5,000 data tokens from Hyperweb's allowance)</label></fieldset>
+   <fieldset class="full"><legend>Research</legend><label><input type="checkbox" id="w_cb" ${w.useCb!==false?"checked":""}> Include a Crunchbase lookup (about 5,000 data tokens from Signals HQ's allowance)</label></fieldset>
    <div class="ctl full"><button class="btn primary" type="button" id="wResearch">Research and pre-fill</button><button class="btn" type="button" id="wNext">Start with a blank interview</button><button class="btn" type="button" id="wCancel">Cancel</button><span class="toast" id="wT"></span></div></div></section>`;
   if(w.step===1){const R=w.research||{}, F=R.fields||{};
    return `<section class="sect"><header><div><h2>Research and confirm: ${esc(w.name)}</h2><p>Claude reads their website, LinkedIn and public sources and drafts every answer. The call with the customer becomes a check of what we found, not an interview: confirm, correct, and ask only what's flagged.</p></div></header>${head}
@@ -531,8 +531,8 @@ function wizHtml(){
     <label>GHL location ID<input id="r_ghl" value="${esc(w.ghlLocationId||"")}"></label>
     <label>Sweep day<select id="r_day">${["Monday","Tuesday","Wednesday","Thursday","Friday"].map(x=>`<option ${x===w.sweepDay?"selected":""}>${x}</option>`).join("")}</select></label>
     <label>Monthly credit budget<input type="number" id="r_budget" min="0" value="${+w.creditBudget||0}"></label>
-    <label>Crunchbase licence<select id="r_lic"><option value="hyperweb" ${(w.crunchbase?.licence||"hyperweb")==="hyperweb"?"selected":""}>Hyperweb's account (managed, derived insight only)</option><option value="partner" ${w.crunchbase?.licence==="partner"?"selected":""}>Partner's own Crunchbase connection</option></select></label>
-    <label>Crunchbase data tokens a month <small>from Hyperweb's shared allowance; 0 for partner licence</small><input type="number" id="r_cbtok" min="0" step="1000" value="${+(w.crunchbase?.tokenBudget??5000)}"></label>
+    <label>Crunchbase licence<select id="r_lic"><option value="hyperweb" ${(w.crunchbase?.licence||"hyperweb")==="hyperweb"?"selected":""}>Signals HQ's account (managed, derived insight only)</option><option value="partner" ${w.crunchbase?.licence==="partner"?"selected":""}>Partner's own Crunchbase connection</option></select></label>
+    <label>Crunchbase data tokens a month <small>from Signals HQ's shared allowance; 0 for partner licence</small><input type="number" id="r_cbtok" min="0" step="1000" value="${+(w.crunchbase?.tokenBudget??5000)}"></label>
     <label>Weekly digest to <small>one per line</small><textarea id="r_digest" style="min-height:56px">${esc((w.digestTo||[]).join("\n"))}</textarea></label>
     ${w.gaps?.length?`<p class="note full">Claude couldn't settle: ${esc(w.gaps.join("; "))}</p>`:""}
     <div class="ctl full"><button class="btn primary" type="button" id="wCreate" ${canWrite?"":"disabled"}>Create the desk</button><button class="btn" type="button" id="wSave">Save draft</button><button class="btn" type="button" id="wBack">Back to interview</button><span class="toast" id="wT"></span></div></div></section>`;}
@@ -639,21 +639,21 @@ async function runResearch(){
     }else step("Local competitors: no location on their website, so they're asked on the call").state="skip";
     if(w.useCb!==false&&host){
       const it=step("Checking Crunchbase");
-      try{const r=await mcp.callTool("Crunchbase","cb_expert_resolve_entity",{name,domains:[host],collection_id:"organizations",context:`Hyperweb is onboarding ${name} (${host}) as a lead generation client and needs its profile.`,cb_entity_get:{related_entity_limit:5}},{signal});
+      try{const r=await mcp.callTool("Crunchbase","cb_expert_resolve_entity",{name,domains:[host],collection_id:"organizations",context:`Signals HQ is onboarding ${name} (${host}) as a lead generation client and needs its profile.`,cb_entity_get:{related_entity_limit:5}},{signal});
         bundle.push({label:"Crunchbase profile",url:"",text:textOf(r.payload,8000)}); sources.push({label:"Crunchbase",url:"https://www.crunchbase.com"}); done(it,"ok");}
       catch(e){done(it,"fail",mcpMsg(e,"Crunchbase")); misses.push("Crunchbase"); if(e?.code==="cancelled")throw e;}
     }
     if(!bundle.length)throw {code:"no_material"};
     const it=step("Claude is writing the answers");
-    const prompt=`You are onboarding a business onto Hyperweb's managed B2B lead generation desk. Hyperweb finds prospects FOR this business, so "buyer" means this business's own customers. From the research material below, draft answers to the onboarding interview so the customer only has to confirm them.
+    const prompt=`You are onboarding a business onto Signals HQ's managed B2B lead generation desk. Signals HQ finds prospects FOR this business, so "buyer" means this business's own customers. From the research material below, draft answers to the onboarding interview so the customer only has to confirm them.
 Return JSON only:
 {"summary":"2 to 3 sentences on who they are and what they sell",
  "answers":{${QUESTIONS.map(([k,q])=>`"${k}":{"text":"answer for: ${q.replace(/"/g,"'")}","basis":"found|inferred|missing","source":"short label of where it came from, e.g. Website services page, LinkedIn"}`).join(",")}},
  "people":[{"name":"","title":"","url":"profile URL if seen in the material, else empty"}],
  "askOnCall":["short, specific questions only for what is missing or only inferred"]}
-Rules: use only the material; never invent numbers, deal sizes, clients, credentials, addresses or links. Anything under CLIENT MATERIALS came from the client or Hyperweb and outranks the website: if it names a different target market or line of business, answer for that focus and give it basis "client". basis "found" means stated in the material, "inferred" means a reasonable reading that the customer must confirm, "missing" means not there (text then empty). For "sender", suggest the owner or most senior sales or business development person found, and say the booking link is still needed. "delivery" is always missing unless the material gives a Go High Level location ID. For "trigger", infer likely buying moments from what they sell and mark it inferred. For "rivals", list 3 to 6 local competitors, one per line as "Name (domain)": only businesses that sell the same thing to the same buyers AND are based in the same city or region as this business, or inside the service area it states. Never list a business in another province or country unless this business clearly serves there, never list directories, marketplaces or national chains, and never list a company you can't tie to a website in the material. Mark rivals "inferred" (the customer confirms them), or "missing" if none qualify. Plain words, Canadian spelling, commas instead of dashes, no em dashes.
+Rules: use only the material; never invent numbers, deal sizes, clients, credentials, addresses or links. Anything under CLIENT MATERIALS came from the client or Signals HQ and outranks the website: if it names a different target market or line of business, answer for that focus and give it basis "client". basis "found" means stated in the material, "inferred" means a reasonable reading that the customer must confirm, "missing" means not there (text then empty). For "sender", suggest the owner or most senior sales or business development person found, and say the booking link is still needed. "delivery" is always missing unless the material gives a Go High Level location ID. For "trigger", infer likely buying moments from what they sell and mark it inferred. For "rivals", list 3 to 6 local competitors, one per line as "Name (domain)": only businesses that sell the same thing to the same buyers AND are based in the same city or region as this business, or inside the service area it states. Never list a business in another province or country unless this business clearly serves there, never list directories, marketplaces or national chains, and never list a company you can't tie to a website in the material. Mark rivals "inferred" (the customer confirms them), or "missing" if none qualify. Plain words, Canadian spelling, commas instead of dashes, no em dashes.
 SNAPSHOT FROM THEIR WEBSITE: ${JSON.stringify(w.snap||{})}
-EXISTING ANSWERS (keep these facts, typed by Hyperweb): ${JSON.stringify(Object.fromEntries(Object.entries(w.answers||{}).filter(([,v])=>v)))}
+EXISTING ANSWERS (keep these facts, typed by the team): ${JSON.stringify(Object.fromEntries(Object.entries(w.answers||{}).filter(([,v])=>v)))}
 BUSINESS: ${JSON.stringify({name,website:site,linkedin:w.linkedin||"",people:w.people||[],type:w.type})}
 MATERIAL:
 ${bundle.map(b=>`### ${b.label}${b.url?" ("+b.url+")":""}\n${b.text}`).join("\n\n").slice(0,90000)}`;
@@ -681,7 +681,7 @@ function buildAsk(w,keys){
   const subject=A.subject?("Re: "+A.subject.replace(/^Re:\s*/i,"")):`A few quick questions to set up your lead desk, ${w.name}`;
   const body=A.threadId
    ? `Hi ${first},\n\nThanks for getting back to us. There are just a few left:\n\n${items}\n\nReply to this email whenever suits, short answers are perfect.\n\nThanks,`
-   : `Hi ${first},\n\nThanks for setting up your lead desk with Hyperweb. We've already done our homework on ${w.name} from your website and LinkedIn, so there's only a little left to confirm.\n\nJust reply to this email with your answers. Short answers are perfect, and you can type them right under each question.\n\n${items}\n\nOnce we have these, we'll set up your first audience and start sending you opportunities.\n\nThanks,`;
+   : `Hi ${first},\n\nThanks for setting up your lead desk with Signals HQ. We've already done our homework on ${w.name} from your website and LinkedIn, so there's only a little left to confirm.\n\nJust reply to this email with your answers. Short answers are perfect, and you can type them right under each question.\n\n${items}\n\nOnce we have these, we'll set up your first audience and start sending you opportunities.\n\nThanks,`;
   return {subject,body};
 }
 function askHtml(){
@@ -736,7 +736,7 @@ async function checkReply(o){
     if(!msgs.length){try{await db.collection("onboarding").doc(id).update({"clientAsk":A});}catch(e){} return 0;}
     const sample=await window.claude?.use?.("sample"); if(!sample)throw {code:"no_sample"};
     const keys=A.keys||[];
-    const prompt=`A client replied to Hyperweb's onboarding email for their B2B lead desk. Pull their answers out of the reply. Return JSON only:
+    const prompt=`A client replied to Signals HQ's onboarding email for their B2B lead desk. Pull their answers out of the reply. Return JSON only:
 {"answers":{${keys.map(k=>`"${k}":{"status":"confirmed|corrected|answered|unanswered","text":"final answer in plain words"}`).join(",")}},"notes":"anything else useful they said, or empty"}
 Rules: use only what the reply says. "confirmed" means they agreed with what we had, so text is what we had. "corrected" means text is what we had, fixed with their correction. "unanswered" means they didn't address it, text empty. Ignore quoted earlier email text (lines starting with >) and the "On ... wrote:" block. Their signature may answer the "sender" question (name, title, booking link). Never invent anything. Plain words, Canadian spelling, commas instead of dashes.
 QUESTIONS WE ASKED: ${JSON.stringify(keys.map(k=>({key:k,question:QUESTIONS.find(x=>x[0]===k)?.[1]||k,whatWeHad:o.answers?.[k]||""})))}
@@ -773,12 +773,12 @@ let pdfP=null, zipP=null;
 const getPdf=()=>pdfP||(pdfP=(async()=>{const L=await import(PDFJS+"pdf.min.mjs");if(!globalThis.pdfjsWorker)globalThis.pdfjsWorker=await import(PDFJS+"pdf.worker.min.mjs");L.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.mjs";return L;})().catch(e=>{pdfP=null;throw e;}));
 const getZip=()=>zipP||(zipP=loadScript(JSZIP).then(()=>window.JSZip).catch(e=>{zipP=null;throw e;}));
 const xmlText=s=>s.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,"&");
-function matBlock(w,max){const M=w.materials||[]; if(!M.length)return ""; let out="\nCLIENT MATERIALS (from the client or Hyperweb; these outrank the website):\n"; for(const m of M){const chunk=`### ${m.label} (${m.kind}, added ${dShort(m.addedAt)})\n${m.text}\n\n`; if(out.length+chunk.length>max){out+=chunk.slice(0,Math.max(0,max-out.length));break;} out+=chunk;} return out;}
+function matBlock(w,max){const M=w.materials||[]; if(!M.length)return ""; let out="\nCLIENT MATERIALS (from the client or Signals HQ; these outrank the website):\n"; for(const m of M){const chunk=`### ${m.label} (${m.kind}, added ${dShort(m.addedAt)})\n${m.text}\n\n`; if(out.length+chunk.length>max){out+=chunk.slice(0,Math.max(0,max-out.length));break;} out+=chunk;} return out;}
 async function describeImages(blobs,label,status){
   const sample=await window.claude?.use?.("sample"); if(!sample)throw new Error("Claude isn't available here to read images.");
   const lim=await sample.limits().catch(()=>null); if(!lim?.images)throw new Error("This view can't send images to Claude.");
   const take=blobs.slice(0,lim.images.maxCount||8); if(status)status(`Claude is reading ${take.length} page${take.length===1?"":"s"} of ${label}…`);
-  const {text}=await sample(`These are ${take.length} page images from "${label}", material a client sent to Hyperweb, a marketing agency setting up a B2B lead generation desk for them. For each page, in order, write "Page N:" then transcribe every readable word, then one or two lines on what the page shows (offer, services, examples, named companies, numbers, photos). Plain text only, no commentary beyond that.`,{images:take,modelTier:"default",cache:false});
+  const {text}=await sample(`These are ${take.length} page images from "${label}", material a client sent to Signals HQ, a service setting up a B2B lead generation desk for them. For each page, in order, write "Page N:" then transcribe every readable word, then one or two lines on what the page shows (offer, services, examples, named companies, numbers, photos). Plain text only, no commentary beyond that.`,{images:take,modelTier:"default",cache:false});
   return text+(blobs.length>take.length?`\n(Only the first ${take.length} of ${blobs.length} pages were read.)`:"");
 }
 async function fileToText(file,status){
@@ -859,7 +859,7 @@ async function applyMaterials(){
   const sample=await window.claude?.use?.("sample"); if(!sample){w.mMsg="Claude isn't available in this view.";draw();return;}
   w.mBusy=true; w.mMsg="Claude is reading the materials…"; draw();
   const R=w.research||{}, F=R.fields||{};
-  const prompt=`Hyperweb is setting up a managed B2B lead generation desk for ${w.name} (${w.website||"no website"}). Hyperweb finds prospects FOR this business, so "buyer" means the customers this desk should find. Update the onboarding answers using the CLIENT MATERIALS below. They come from the client or Hyperweb and outrank anything taken from the website.
+  const prompt=`Signals HQ is setting up a managed B2B lead generation desk for ${w.name} (${w.website||"no website"}). Signals HQ finds prospects FOR this business, so "buyer" means the customers this desk should find. Update the onboarding answers using the CLIENT MATERIALS below. They come from the client or Signals HQ and outrank anything taken from the website.
 Return JSON only:
 {"summary":"2 to 3 sentences: who they are and what THIS desk is going after",
  "shift":"one sentence if the materials change the target market or offer compared with the current answers, else empty",
@@ -868,7 +868,7 @@ Return JSON only:
  "askOnCall":["short, specific questions only for what is still missing or only inferred"]}
 Rules: basis "client" means stated in the materials. Keep a current answer (and its basis) when the materials don't touch it, with changed false. When the materials redirect the focus, rewrite answers for that focus even if the website says otherwise, and say what the website-based answer got wrong in "shift". Never invent numbers, clients, credentials, links or deal sizes. For "examples" list companies the client named as targets. "delivery" stays missing unless a Go High Level location ID is given. people: only people the materials name, with their titles. Plain words, Canadian spelling, commas instead of dashes.
 BUSINESS: ${JSON.stringify({name:w.name,website:w.website,type:w.type})}
-CURRENT ANSWERS: ${JSON.stringify(QUESTIONS.map(([k,q])=>({key:k,question:q,answer:w.answers?.[k]||"",basis:F[k]?.basis||(w.answers?.[k]?"typed by Hyperweb":"missing")})))}
+CURRENT ANSWERS: ${JSON.stringify(QUESTIONS.map(([k,q])=>({key:k,question:q,answer:w.answers?.[k]||"",basis:F[k]?.basis||(w.answers?.[k]?"typed by the team":"missing")})))}
 WEBSITE RESEARCH SUMMARY: ${JSON.stringify(R.summary||"")}
 ${matBlock(w,120000)}`;
   try{
@@ -988,7 +988,7 @@ function drawLearn(){
   const src={};list.forEach(d=>Object.entries(d.health.keptBySource||{}).forEach(([s,n])=>src[s]=(src[s]||0)+n));
   const sigT={};list.forEach(d=>Object.entries(d.health.acceptedByType||{}).forEach(([s,n])=>sigT[s]=(sigT[s]||0)+n));
   const bars=o=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,8),mx=Math.max(1,...e.map(x=>x[1]));return e.length?`<div class="panel" style="gap:6px">${e.map(([k,n])=>`<div class="qm" style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--fg)"><span>${esc(k)}<b>${n}</b></span><i><em style="width:${n/mx*100}%"></em></i></div>`).join("")}</div>`:`<p class="muted" style="margin:0">Not enough decisions yet.</p>`;};
-  m.innerHTML=`<p class="muted" style="margin:0;max-width:80ch">Every accept and dismiss on every desk feeds back into its next sweep. This is the same feedback, rolled up, so Hyperweb can tune the playbook it sells to partners.</p>
+  m.innerHTML=`<p class="muted" style="margin:0;max-width:80ch">Every accept and dismiss on every desk feeds back into its next sweep. This is the same feedback, rolled up, so we can tune the playbook it sells to partners.</p>
   <div class="grid">
    <section class="sect"><header><div><h2>Signals people accept</h2><p>By signal type, all desks</p></div></header>${bars(sigT)}</section>
    <section class="sect"><header><div><h2>Why signals get dismissed</h2><p>Reasons chosen on the desks</p></div></header>${bars(agg)}</section>
@@ -1000,16 +1000,16 @@ function drawCB(){
   const m=$("main"), c=hq.crunchbase||{}, lim=+c.limit||200000, used=+c.used||0;
   const list=Object.values(desks).filter(d=>!isGone(d)).sort((a,b)=>String(a.name).localeCompare(b.name));
   const alloc=list.filter(d=>cbOf(d).licence!=="partner").reduce((t,d)=>t+(+cbOf(d).tokenBudget||0),0);
-  m.innerHTML=`<section class="sect"><header><div><h2>Crunchbase across desks</h2><p>Each desk picks its own Crunchbase signal types per audience. This is where Hyperweb sets who pays for the data and how much of the shared allowance each managed desk may use.</p></div></header>
+  m.innerHTML=`<section class="sect"><header><div><h2>Crunchbase across desks</h2><p>Each desk picks its own Crunchbase signal types per audience. This is where we set who pays for the data and how much of the shared allowance each managed desk may use.</p></div></header>
    <div class="tiles">
-    <div class="tile"><span>Shared allowance</span><b>${lim.toLocaleString("en-CA")}</b><small>data tokens a month on Hyperweb's account</small></div>
+    <div class="tile"><span>Shared allowance</span><b>${lim.toLocaleString("en-CA")}</b><small>data tokens a month on Signals HQ's account</small></div>
     <div class="tile"><span>Used this month</span><b>${used.toLocaleString("en-CA")}</b><small>${c.checkedAt?"checked "+esc(dShort(c.checkedAt)):"not checked yet"}${c.resetsAt?", resets "+esc(dShort(c.resetsAt)):""}</small></div>
     <div class="tile"><span>Allocated to desks</span><b>${alloc.toLocaleString("en-CA")}</b><small>${alloc>lim-used?"More than is left this month":"Within what is left"}</small></div>
     <div class="tile"><span>Partner licences</span><b>${list.filter(d=>cbOf(d).licence==="partner").length}</b><small>their own accounts, no draw on ours</small></div></div>
    <p class="lic">${esc(LIC_TEXT.hyperweb)}</p>
    <p class="lic">${esc(LIC_TEXT.partner)}</p>
    ${list.length?`<div class="tablebox"><table style="min-width:720px"><thead><tr><th>Desk</th><th>Licence</th><th>Sources</th><th>Tokens a month</th><th>Used</th><th></th></tr></thead><tbody>${list.map(d=>{const x=cbOf(d), pct=x.tokenBudget?Math.min(100,Math.round((+x.tokensMonth||0)/x.tokenBudget*100)):0;return `<tr data-cb="${esc(d._id)}"><td><span class="name">${esc(d.name)}</span><span class="dom">${esc(d.type||"")}</span></td>
-     <td><select class="sel" data-lic ${canWrite?"":"disabled"}><option value="hyperweb" ${(x.licence||"hyperweb")==="hyperweb"?"selected":""}>Hyperweb managed</option><option value="partner" ${x.licence==="partner"?"selected":""}>Partner's own</option></select></td>
+     <td><select class="sel" data-lic ${canWrite?"":"disabled"}><option value="hyperweb" ${(x.licence||"hyperweb")==="hyperweb"?"selected":""}>Signals HQ managed</option><option value="partner" ${x.licence==="partner"?"selected":""}>Partner's own</option></select></td>
      <td class="meta" style="max-width:280px">${(x.sources||[]).length?x.sources.map(esc).join("<br>"):"None configured"}</td>
      <td><input class="sel" type="number" min="0" step="1000" style="width:110px" data-tok value="${+x.tokenBudget||0}" ${canWrite?"":"disabled"}></td>
      <td><div class="qm" style="min-width:110px"><span>${x.tokenBudget?"of "+(+x.tokenBudget).toLocaleString("en-CA"):"No budget"}<b>${(+x.tokensMonth||0).toLocaleString("en-CA")}</b></span><i><em style="width:${pct}%;${pct>=100?"background:var(--bad)":""}"></em></i></div></td>
@@ -1023,7 +1023,7 @@ function drawSettings(){
   m.innerHTML=`<section class="sect"><header><div><h2>Runner</h2><p>One scheduled task serves every desk: hourly on weekdays from 7:20am to 7:20pm, plus on demand from any desk or from here.</p></div></header>
   <dl class="f" style="margin:0"><div class="fl">Last check-in<b style="color:var(--fg);font-weight:500">${r.lastRunAt?esc(new Date(r.lastRunAt).toLocaleString("en-CA")):"Not yet"}</b></div><div class="fl">Last result<b style="color:var(--fg);font-weight:500">${esc(r.lastResult||"–")}</b></div>
   <div class="fl">Health last refreshed<b style="color:var(--fg);font-weight:500">${r.healthAt?esc(new Date(r.healthAt).toLocaleString("en-CA")):"Not yet"}</b></div><div class="fl">Desk page version<b style="color:var(--fg);font-weight:500">${esc(s.templateVersion||"–")}</b></div></dl>
-  <p class="muted" style="margin:0;font-size:13px">New desks are copies of the template desk at ${safeUrl(s.templateUrl)?`<a href="${esc(s.templateUrl)}" target="_blank" rel="noopener">the Hyperweb desk</a>`:"the Hyperweb desk"}. When the template's page changes, the runner brings every desk up to the same version, without touching their data.</p></section>`;
+  <p class="muted" style="margin:0;font-size:13px">New desks are copies of the template desk at ${safeUrl(s.templateUrl)?`<a href="${esc(s.templateUrl)}" target="_blank" rel="noopener">the template desk</a>`:"the template desk"}. When the template's page changes, the runner brings every desk up to the same version, without touching their data.</p></section>`;
 }
 
 /* Crunchbase meter: read the live allowance (free call) and keep hq/crunchbase in step */

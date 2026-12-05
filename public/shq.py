@@ -2,8 +2,8 @@
 """Signals HQ runner helper. Reads and writes Signals HQ data through the runner API.
 
 Setup each run:
-  curl -s https://signals.hyperweb.ca/shq.py -o /tmp/shq.py
-  export SHQ_TOKEN=<runner token>          # SHQ_URL defaults to https://signals.hyperweb.ca
+  curl -s https://app.signalshq.ca/shq.py -o /tmp/shq.py
+  export SHQ_TOKEN=<runner token>          # SHQ_URL defaults to https://app.signalshq.ca
 
 Spaces: "hq" (desks, onboarding, hq) and "desk:<desk id>" (workspace, audiences, signals, leads, runs, requests).
 Paths: "<collection>/<doc id>", e.g. "workspace/profile".
@@ -28,7 +28,7 @@ A write to a doc that changed since you read it fails with code "stale": re-read
 """
 import json, os, sys, urllib.request, urllib.error, urllib.parse
 
-BASE = os.environ.get("SHQ_URL", "https://signals.hyperweb.ca").rstrip("/") + "/api/runner"
+BASE = os.environ.get("SHQ_URL", "https://app.signalshq.ca").rstrip("/") + "/api/runner"
 TOKEN = os.environ.get("SHQ_TOKEN", "")
 
 def call(method, path, body=None, query=None):

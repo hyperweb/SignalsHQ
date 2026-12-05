@@ -14,6 +14,20 @@ const billing = require("./lib/billing");
 
 const app = express();
 app.set("trust proxy", 1);
+
+// Signals HQ moved from signals.hyperweb.ca to app.signalshq.ca. Pages on an old host get a
+// permanent redirect to APP_URL. The API, the Stripe webhook, the runner helper (shq.py) and the
+// health check keep answering on the old host, so scheduled tasks and webhooks don't break
+// before they are pointed at the new address. Set OLD_HOSTS="" to turn this off.
+const OLD_HOSTS = (process.env.OLD_HOSTS ?? "signals.hyperweb.ca").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+app.use((req, res, next) => {
+  const host = String(req.hostname || "").toLowerCase();
+  const appHost = (() => { try { return new URL(process.env.APP_URL).hostname.toLowerCase(); } catch { return ""; } })();
+  if (!appHost || host === appHost || !OLD_HOSTS.includes(host)) return next();
+  if (req.path.startsWith("/api/") || req.path === "/shq.py" || req.path === "/healthz") return next();
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  res.redirect(301, process.env.APP_URL.replace(/\/$/, "") + req.originalUrl);
+});
 app.disable("x-powered-by");
 // Stripe webhook needs the raw body to check its signature, so it sits before the JSON parser
 app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
@@ -101,7 +115,7 @@ app.get("/hq", needUser, (req, res) => {
 });
 app.get("/desk/:id", needUser, wrap(async (req, res) => {
   const space = `desk:${req.params.id}`;
-  if (!auth.access(req.user, space).read) return res.status(403).send(views.message("No access", "Your account doesn't have this desk. Ask Hyperweb to add it."));
+  if (!auth.access(req.user, space).read) return res.status(403).send(views.message("No access", "Your account doesn't have this desk. Ask the Signals HQ team to add it."));
   const desk = await store.getDoc("hq", `desks/${req.params.id}`);
   if (!desk.exists) return res.status(404).send(views.message("Desk not found", "There's no desk at this address."));
   res.send(views.page("desk", space, req.user, { deskName: desk.data.name }));
@@ -125,7 +139,7 @@ const actorOf = (u) => ({ id: u.id, name: u.name || u.email });
 
 // ---------- page data API ----------
 const S = "/api/s/:space";
-// Items a signal source is still testing (hqOnly) are for the Hyperweb team only: clients never receive them.
+// Items a signal source is still testing (hqOnly) are for the Signals HQ team only: clients never receive them.
 const hidden = (req, data) => !req.acc.team && data && data.hqOnly === true;
 const guardHidden = wrap(async (req, res, next) => {
   if (req.acc.team) return next();
@@ -202,15 +216,15 @@ app.post(`${S}/plan/change`, needUser, needSpace, needWrite, wrap(async (req, re
   try { const d = deskIdOf(req); res.json({ status: billing.enabled() ? await billing.change(d, req.body.to || null, actorOf(req.user)) : await plans.scheduleChange(d, req.body.to || null, actorOf(req.user)) }); } catch (e) { sendErr(res, e); }
 }));
 app.post(`${S}/plan/subscribe`, needUser, needSpace, needWrite, wrap(async (req, res) => {
-  try { if (!billing.enabled()) throw Object.assign(new Error("Card payments aren't switched on yet. Hyperweb will set up your plan."), { code: "invalid_argument" });
+  try { if (!billing.enabled()) throw Object.assign(new Error("Card payments aren't switched on yet. We'll set up your plan."), { code: "invalid_argument" });
     const setup = req.acc.team ? String(req.body.setup || "full") : "full";
     res.json(await billing.subscribe(deskIdOf(req), String(req.body.plan), req.user, baseUrl(req), setup)); } catch (e) { sendErr(res, e); }
 }));
 app.post(`${S}/plan/portal`, needUser, needSpace, needWrite, wrap(async (req, res) => {
   try { res.json(await billing.portal(deskIdOf(req), baseUrl(req))); } catch (e) { sendErr(res, e); }
 }));
-// Hyperweb team: set a plan without charging (manual billing, custom deals), and credit back or correct leads
-const needTeam = (req, res, next) => (req.acc.team && req.user.can_write ? next() : res.status(403).json({ code: "not_granted", message: "Hyperweb team only" }));
+// Signals HQ team: set a plan without charging (manual billing, custom deals), and credit back or correct leads
+const needTeam = (req, res, next) => (req.acc.team && req.user.can_write ? next() : res.status(403).json({ code: "not_granted", message: "Signals HQ team only" }));
 app.post(`${S}/plan/set`, needUser, needSpace, needTeam, wrap(async (req, res) => {
   try { res.json({ status: await plans.setPlan(deskIdOf(req), req.body, { id: req.user.id, name: req.user.name || req.user.email, email: req.user.email }) }); } catch (e) { sendErr(res, e); }
 }));
@@ -233,7 +247,7 @@ app.post("/api/users/search", needUser, wrap(async (req, res) => {
 }));
 
 // ---------- admin (staff) ----------
-const needStaff = (req, res, next) => (req.user.role === "staff" ? next() : res.status(403).json({ code: "not_granted", message: "Hyperweb team only" }));
+const needStaff = (req, res, next) => (req.user.role === "staff" ? next() : res.status(403).json({ code: "not_granted", message: "Signals HQ team only" }));
 app.get("/api/admin/users", needUser, needStaff, wrap(async (req, res) => {
   const r = await pool.query("SELECT id, email, name, role, desks, can_write, active, last_login FROM users ORDER BY role, email");
   res.json({ users: r.rows, desks: (await store.query("hq", "desks")).map((d) => ({ id: d.id, name: d.data.name, type: d.data.type, status: d.data.status })) });
@@ -241,7 +255,7 @@ app.get("/api/admin/users", needUser, needStaff, wrap(async (req, res) => {
 app.post("/api/admin/users", needUser, needStaff, wrap(async (req, res) => {
   try {
     const b = req.body;
-    if (auth.normEmail(b.email) === req.user.email && (b.role !== "staff" || b.active === false)) throw Object.assign(new Error("You can't remove your own Hyperweb access"), { code: "invalid_argument" });
+    if (auth.normEmail(b.email) === req.user.email && (b.role !== "staff" || b.active === false)) throw Object.assign(new Error("You can't remove your own Signals HQ access"), { code: "invalid_argument" });
     const u = await auth.upsertUser({ email: b.email, name: b.name, role: b.role, desks: Array.isArray(b.desks) ? b.desks.map(String) : [], canWrite: b.canWrite !== false, active: b.active !== false });
     if (!u.active) await pool.query("DELETE FROM sessions WHERE user_id=$1", [u.id]);
     res.json({ user: u });

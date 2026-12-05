@@ -1,0 +1,112 @@
+/* Signals HQ brand look for the app. Loaded after each page's own styles and active only
+   while <html> has the "brand" class (the header toggle switches between this and Classic).
+   Rule for this app: legibility beats brand. Archivo uppercase only for page titles;
+   section and card headings stay mixed case; body text stays 15px. */
+
+html.brand:root:root{
+  --void:#030A14; --navy:#0A1A2E; --green:#3BFF8C; --ice:#EEF5F9; --mist:#9DB1C3;
+  --bg:#030A14; --surface:#0A1A2E; --sunk:#10243B; --line:rgba(157,177,195,.18); --fg:#EEF5F9; --muted:#9DB1C3;
+  --accent:#3BFF8C; --accent-soft:rgba(59,255,140,.13); --accent-fg:#030A14;
+  --signal:#3BFF8C; --signal-soft:rgba(59,255,140,.12);
+  --good:#3BFF8C; --good-soft:rgba(59,255,140,.13);
+  --warn:#F5C65B; --warn-soft:rgba(245,198,91,.15);
+  --bad:#FF8070; --bad-soft:rgba(255,128,112,.15);
+  --shadow:0 18px 50px rgba(0,0,0,.6);
+  --f-display:"Archivo","Arial Black","Helvetica Neue",Arial,sans-serif;
+  --f-body:"Figtree","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --f-mono:"Figtree","Avenir Next","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+
+.brand body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.brand ::selection{background:rgba(59,255,140,.3)}
+.brand a{color:var(--fg);text-decoration-color:rgba(59,255,140,.7);text-underline-offset:3px}
+.brand a:hover{color:var(--accent)}
+.brand a.btn,.brand a.card,.brand .shq-bar a{color:inherit}
+.brand a.btn.primary{color:var(--accent-fg)}
+.brand :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* Headings: page titles carry the brand, everything below stays easy to read */
+.brand h1{font-family:var(--f-display);font-weight:900;font-stretch:104%;text-transform:uppercase;letter-spacing:-.005em;line-height:1.02}
+.brand h2,.brand h3{font-family:var(--f-body);font-weight:700;letter-spacing:0;text-transform:none}
+.brand .cv h2{font-family:var(--f-display);font-weight:800;letter-spacing:-.005em}
+.brand .eyebrow{font:700 11.5px/1.2 var(--f-body);letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+
+/* Buttons: green pill for the primary action, quiet outline for the rest */
+.brand .btn{border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);font-weight:600;padding:7px 15px;transition:border-color .2s,box-shadow .2s}
+.brand .btn:hover{border-color:var(--accent)}
+.brand .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.brand .btn.primary:hover{box-shadow:0 0 22px rgba(59,255,140,.30)}
+.brand .btn.sm{padding:5px 12px;font-size:13px}
+.brand .btn.ghost{background:transparent;border-color:transparent}
+.brand .btn.ghost:hover{border-color:var(--line)}
+
+/* Inputs */
+.brand input:not([type=checkbox]):not([type=radio]),.brand select,.brand textarea{border-radius:10px;background:var(--bg);border-color:rgba(157,177,195,.3);color:var(--fg)}
+.brand input::placeholder,.brand textarea::placeholder{color:var(--muted);opacity:.75}
+.brand input[type=checkbox],.brand input[type=radio]{accent-color:var(--accent)}
+
+/* Surfaces */
+.brand .card,.brand .sect,.brand .sc{border-radius:14px;border-color:var(--line)}
+.brand .tile,.brand .stat{border-radius:12px;border-color:var(--line)}
+.brand .tile span{font:600 11.5px/1.3 var(--f-body);letter-spacing:.1em;color:var(--muted)}
+.brand .tile b,.brand .stat b{font-family:var(--f-display);font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.brand .tile small,.brand .stat span{font-size:12.5px}
+.brand .drawer{background:var(--surface);border-left:1px solid var(--line)}
+.brand .scrim{background:rgba(3,10,20,.65)}
+.brand .person,.brand .rbox,.brand .tz,.brand .mats pre{background:var(--bg)}
+
+/* Tabs */
+.brand .tabs{border-bottom-color:var(--line)}
+.brand .tabs button{font-weight:600;color:var(--muted)}
+.brand .tabs button:hover{color:var(--fg)}
+.brand .tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.brand .tabs button b{font:700 11px/1.4 var(--f-body)}
+
+/* Chips and pills */
+.brand .chip{border-color:var(--line);background:transparent;color:var(--fg)}
+.brand .chip b{font:700 12px var(--f-body)}
+.brand .chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--fg)}
+.brand .pill{font-weight:700;letter-spacing:.01em}
+.brand .p-info{background:var(--sunk);color:var(--fg)}
+.brand .stype{font:700 10.5px/1.3 var(--f-body);letter-spacing:.08em}
+
+/* Tables */
+.brand .tablebox{border-radius:12px;border-color:var(--line);background:var(--surface)}
+.brand th{font:700 11px/1.3 var(--f-body);letter-spacing:.1em;color:var(--muted);background:var(--sunk)}
+.brand td.n,.brand .score,.brand .chars,.brand .qm b,.brand .bars b{font-family:var(--f-body);font-variant-numeric:tabular-nums}
+.brand tbody tr.click:hover{background:var(--sunk)}
+
+/* Messages */
+.brand .ok,.brand .note.ok{background:var(--good-soft);color:var(--good)}
+.brand .err,.brand .note.err{background:var(--bad-soft);color:var(--bad)}
+.brand .note{background:var(--warn-soft);color:var(--warn)}
+
+/* Meters and charts */
+.brand .meter i,.brand .qm i{background:var(--sunk)}
+.brand .meter i.on,.brand .qm i em,.brand .bars i{background:var(--accent)}
+.brand .bars i.k{background:var(--mist)}
+.brand .flow span.on{background:var(--accent-soft);color:var(--fg)}
+
+/* Things that were hard-coded blue or amber */
+.brand .cbtag{background:var(--sunk)!important;color:var(--fg)!important}
+.brand .lic,.brand .sugg{border-left-color:var(--accent);background:var(--accent-soft)}
+.brand .atag{background:hsl(var(--h) 35% 18%);color:hsl(var(--h) 75% 82%)}
+.brand .atag::before{background:hsl(var(--h) 70% 62%)}
+.brand .chip .atag{background:none}
+.brand .heldtag{background:var(--warn-soft);color:var(--warn)}
+.brand .srctag{background:var(--sunk);color:var(--muted)}
+.brand .av{background:var(--accent-soft);color:var(--accent);font-family:var(--f-body);font-weight:700}
+.brand .s-Testing,.brand .e-hyperweb{background:var(--warn-soft)!important;color:var(--warn)!important}
+.brand .s-Paused{background:var(--sunk)!important;color:var(--fg)!important}
+.brand .s-Live,.brand .e-on{background:var(--good-soft);color:var(--good)}
+
+/* Header bar */
+.brand .shq-bar{background:rgba(3,10,20,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom-color:var(--line);font-family:var(--f-body);color:var(--fg)}
+.brand .shq-bar a[aria-current]{border-bottom-color:var(--accent);font-weight:700}
+.brand .shq-bar a:hover{color:var(--accent)}
+.brand .shq-bar button{border-radius:999px;border-color:var(--line)}
+.brand .shq-brand.on-light{display:none!important}
+.brand .shq-brand.on-dark{display:block!important}
+
+@media (prefers-reduced-motion:reduce){.brand *{transition:none!important}}
