@@ -98,6 +98,14 @@ details.more>summary{cursor:pointer;font:600 12px var(--f-body);letter-spacing:.
 .tz .k{font:500 10px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:2px 6px;align-self:flex-start}
 .tz small{color:var(--muted);font-size:11px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px dashed var(--line);padding-top:10px}
+.acts .keep,.acts .drop{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.acts .drop{margin-left:auto;padding-left:10px;border-left:1px solid var(--line)}
+.acts .lbl{font-size:12px;color:var(--muted);font-weight:600}
+.pbstop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0}
+.quote{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.stand{display:grid;gap:4px;margin:0;font-size:14px}
+.stand b{font-weight:600}
+details.orig summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .toast{font-size:13px;color:var(--muted)}
 .empty{padding:44px 20px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:10px}
 .empty h2{color:var(--fg);margin-bottom:6px}
@@ -385,7 +393,12 @@ const SIZES=["1 - 10","11 - 50","51 - 200","201 - 500","501 - 1000","1001 - 5000
 const RADII=[25,50,100,250];
 const SIGNAL_LIB=[["Hiring marketing","A new marketing hire needs a website, content and tools to work with."],["Hiring sales","A new rep needs credible proof and a pipeline from day one."],["Expansion","Growth outpaces the website and the sales process."],["Investment","Funding or a grant means budget and a deadline to show results."],["New facility","A new site or plant means recruiting and new markets to reach."],["Leadership change","A new leader reviews vendors and wants early wins."],["Acquisition","Two brands to merge and a story to retell."],["Partnership","A new partner opens a market they need to reach."],["Product launch","A launch needs a page, a campaign and a sales story."],["Website gap","Thin proof or a stale site gives an opening for the conversation."],["Building permit","A permit means a funded project with a deadline, new space to fit out and new people to reach."],["Government grant","Grant money comes with a plan to spend it and results to show."],["Started advertising","New ad spend means they want growth now, and the site and follow-up have to convert it."],["Stopped advertising","Ads switched off often means they didn't pay back, an opening to fix what sits behind them."],["Review shift","A run of new reviews, or a drop in rating, shows a business in motion or under pressure."]];
 const DISMISS=["Not a real trigger","Too big","Too small","Outside territory","Wrong industry","Already a client or lead","Competitor, not a buyer","Quebec, excluded by policy","Other"];
-const STAGES=["New","Delivered","Working","Engaged","Meeting","Won","Lost","Parked"];
+const ADD_WHY=["Strong reason to buy","Right size and fit","On our target list","Warm connection or intro","Good timing","Other"];
+const STAGES=["New","Delivered","Working","Engaged","Meeting","Quote","Won","Lost","Parked"];
+/* Stages where the playbook stops on its own: a meeting is booked, a quote is out, or the lead is closed. */
+const STOP_STAGES=new Set(["Meeting","Quote","Won","Lost","Parked"]);
+const stagePill=s=>s==="Won"?"p-good":["Engaged","Meeting","Quote"].includes(s)?"p-info":s==="Lost"?"p-bad":"";
+const money=v=>v==null||v===""||isNaN(+v)?"":"$"+Math.round(+v).toLocaleString("en-CA");
 const CB_TYPES=[["grants","Grants","Government grants, e.g. FedDev, NGen, OMAFA. Strong for SMB, industrial, agri and nonprofit buyers."],["early","Seed and Series A","Venture money with a growth target. Strong for buyers selling to startups."],["later","Series B and later","Bigger rounds, bigger teams, new vendors."],["acq","Acquisitions","Two brands to merge and a story to retell."],["leaders","Leadership hires","A new executive reviews vendors and wants early wins."],["investors","Investor portfolio plays","Work through one investor's portfolio as a cluster, with warm intros through the investor."]];
 const CB_CADENCE=["Weekly","Every two weeks","Monthly"];
 const isCB=s=>/crunchbase/i.test([s?.source,s?.sourceTool,s?.via].filter(Boolean).join(" "));
@@ -517,7 +530,7 @@ function drawInbox(){
   <ul><li><span class="pill t-Promote">Promote</span><span>A strong fit with a real, recent reason to buy. Act on these first.</span></li>
   <li><span class="pill t-Review">Review</span><span>Could be a fit, but something needs a human look, such as size, location or how strong the reason is.</span></li>
   <li><span class="pill t-Dismiss">Dismiss</span><span>Noise, kept out of the way so you don't have to read it.</span></li></ul>
-  <p>Accept the good ones to turn them into leads. Dismiss the rest with a reason. Every accept and dismiss teaches the next sweep what you want.</p></div>
+  <p>Add the good ones as leads, and say why if you can. Dismiss the rest with a reason. Every add and dismiss teaches the next sweep what you want.</p></div>
   ${audChips(id=>sigs.filter(x=>(!id||x.audienceId===id)&&(x.status||"New")==="New"&&x.triage!=="Dismiss").length)}
   ${lastSweepLine()}
   <div class="fbar"><div class="strip">${["New","Fresh","Accepted","Dismissed","All"].map(s=>`<button class="chip" type="button" data-sf="${s}" aria-pressed="${sigF===s}">${s==="Fresh"?"From the last sweep":s} <b>${s==="All"?base.length:s==="Fresh"?base.filter(x=>isNewSig(x)&&(x.status||"New")==="New").length:cnt(s)}</b></button>`).join("")}</div>
@@ -544,17 +557,19 @@ function sigCard(s){
     ${(s.teasers||[]).length||s.insight?`<details class="more"><summary>Conversation starters</summary><div class="teasers">${s.insight?`<div class="tz"><span class="k">Give first</span>${esc(s.insight)}</div>`:""}${(s.teasers||[]).map(t=>`<div class="tz"><span class="k">${esc(KIND[t.kind]||t.kind)}</span>${esc(t.hook)}<small>${t.source?(safeUrl(t.url)?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.source)}</a>`:esc(t.source)):""}</small></div>`).join("")}</div></details>`:""}
     <div class="ctl">${s.sourceName?`<span class="srctag" title="Signal source${s.sourceCode?" · "+esc(s.sourceCode):""}">${esc(s.sourceName)}</span>`:""}${s.project?'<span class="srctag" title="A site or application. Work out who the buyer is before reaching out.">Project</span>':""}${!isClientView()&&s.hqOnly?'<span class="heldtag" title="This source is being tested. Only the Signals HQ team sees it until it goes live.">Team only, testing</span>':""}${multiAud()?audTag(s.audienceId):""}${isNewSig(s)?'<span class="newtag">From the last sweep</span>':""}${s.foundAt?`<span class="firmo">Found ${esc(dShort(s.foundAt))}</span>`:""}</div>
     ${st!=="Dismissed"?`<div class="ctl">${teasePicks().some(x=>x._id===s._id)?'<span class="tpill">In the tease</span>':""}<button class="pin" type="button" data-pin="show" aria-pressed="${s.teasePin===true}" ${canWrite?"":"disabled"}>Show in tease</button><button class="pin hide" type="button" data-pin="hide" aria-pressed="${s.teasePin===false}" ${canWrite?"":"disabled"}>Hide from tease</button></div>`:""}
-    <div class="acts">${st==="New"?`<button class="btn primary sm" type="button" data-acc ${canWrite?"":"disabled"}>Accept as lead</button><label class="toast"><input type="checkbox" data-enrich ${ws.enrichOnAccept?"checked":""}> Find contacts</label><select class="sel" data-dr aria-label="Reason to dismiss">${DISMISS.map(r=>`<option ${r===(gf?.reason||s.suggestedReason)?"selected":""}>${r}</option>`).join("")}</select><button class="btn sm" type="button" data-dis ${canWrite?"":"disabled"}>Dismiss</button>`
-      :st==="Accepted"?`<span class="toast">Accepted ${esc(dShort(s.decidedAt))}${s.decidedBy&&s.decidedBy!=="Desk"?" by "+esc(s.decidedBy):""}</span><button class="btn sm" type="button" data-open>Open lead</button>`
+    <div class="acts">${st==="New"?`<div class="keep"><button class="btn primary sm" type="button" data-acc ${canWrite?"":"disabled"}>Add as lead</button><select class="sel" data-ar aria-label="Why it's a good one (optional)"><option value="">Why it's good (optional)</option>${ADD_WHY.map(r=>`<option>${r}</option>`).join("")}</select><label class="toast"><input type="checkbox" data-enrich ${ws.enrichOnAccept?"checked":""}> Find contacts</label></div>
+      <div class="drop"><span class="lbl">Not a fit?</span><select class="sel" data-dr aria-label="Reason to dismiss"><option value="">Pick a reason</option>${DISMISS.map(r=>`<option ${r===(gf?.reason||s.suggestedReason)?"selected":""}>${r}</option>`).join("")}</select><button class="btn sm" type="button" data-dis ${canWrite?"":"disabled"}>Dismiss</button></div>`
+      :st==="Accepted"?`<span class="toast">Added as a lead ${esc(dShort(s.decidedAt))}${s.decidedBy&&s.decidedBy!=="Desk"?" by "+esc(s.decidedBy):""}${s.acceptReason?": "+esc(s.acceptReason):""}</span><button class="btn sm" type="button" data-open>Open lead</button>`
       :`<span class="toast">Dismissed${s.dismissReason?": "+esc(s.dismissReason):""}</span><button class="btn sm" type="button" data-res ${canWrite?"":"disabled"}>Restore</button>`}<span class="toast" data-t></span></div>
   </article>`;
 }
 function wireSig(art){
   const s=sigs.find(x=>x._id===art.dataset.sid), t=art.querySelector("[data-t]");
   const acc=art.querySelector("[data-acc]");
-  if(acc)acc.onclick=async()=>{if(plan&&plan.out&&!leads[s._id]){openPlanDlg("out");return;}acc.disabled=true;t.textContent="Adding…";try{await acceptSignal(s,art.querySelector("[data-enrich]")?.checked);t.textContent="";}catch(e){acc.disabled=false;if(e&&e.code==="out_of_leads"){t.textContent="";loadPlan().then(()=>openPlanDlg("out"));}else t.textContent=saveErr(e);}};
+  if(acc)acc.onclick=async()=>{if(plan&&plan.out&&!leads[s._id]){openPlanDlg("out");return;}acc.disabled=true;t.textContent="Adding…";try{await acceptSignal(s,art.querySelector("[data-enrich]")?.checked,art.querySelector("[data-ar]")?.value||"");t.textContent="";}catch(e){acc.disabled=false;if(e&&e.code==="out_of_leads"){t.textContent="";loadPlan().then(()=>openPlanDlg("out"));}else t.textContent=saveErr(e);}};
   const dis=art.querySelector("[data-dis]");
-  if(dis)dis.onclick=async()=>{try{await db.collection("signals").doc(s._id).update({status:"Dismissed",dismissReason:art.querySelector("[data-dr]").value,decidedAt:nowIso(),decidedBy:"Desk"});}catch(e){t.textContent=saveErr(e);}};
+  if(dis)dis.onclick=async()=>{const why=art.querySelector("[data-dr]").value;if(!why){t.textContent="Pick a reason first, so the next sweep learns from it.";art.querySelector("[data-dr]").focus();return;}
+    try{await db.collection("signals").doc(s._id).update({status:"Dismissed",dismissReason:why,decidedAt:nowIso(),decidedBy:"Desk"});}catch(e){t.textContent=saveErr(e);}};
   const gd=art.querySelector("[data-gdis]");
   if(gd)gd.onclick=async()=>{gd.disabled=true;try{await db.collection("signals").doc(s._id).update({status:"Dismissed",dismissReason:guardFlag(s)?.reason||"Other",decidedAt:nowIso(),decidedBy:"Desk"});}catch(e){gd.disabled=false;t.textContent=saveErr(e);}};
   const res=art.querySelector("[data-res]");
@@ -563,15 +578,15 @@ function wireSig(art){
   art.querySelectorAll("[data-pin]").forEach(b=>b.onclick=async()=>{const want=b.dataset.pin==="show";const v=s.teasePin===want?null:want;
     try{await db.collection("signals").doc(s._id).update({teasePin:v});}catch(e){t.textContent=saveErr(e);}});
 }
-async function acceptSignal(s,enrich){
+async function acceptSignal(s,enrich,why){
   const id=s._id;
   if(!leads[id]){
     await db.collection("leads").doc(id).set({company:s.company,domain:cleanDomain(s.domain),city:s.city||"",industry:s.industry||"",size:s.size||"",audienceId:s.audienceId||"",signalId:id,sourceId:s.sourceId||"",sourceCode:s.sourceCode||"",utm:s.sourceCode?{utm_source:"signals",utm_medium:"outreach",utm_campaign:s.sourceCode}:null,
       signals:[{type:s.type||"",detail:s.detail||"",date:s.date||"",source:s.source||"",url:s.url||"",via:s.sourceTool||s.via||""}],whyNow:s.triageNote||s.detail||"",prelim:s.prelim||null,climateAdj:s.climateAdj??0,
       teasers:s.teasers||[],insight:s.insight||"",warmPath:s.warmPath||"",firstContact:s.firstContact||"",contacts:[],scripts:{},stage:"New",history:[{s:"New",at:nowIso()}],
-      delivery:{status:ws.ghlLocationId?"Queued":"Not set up",target:ws.ghlLocationId?"Go High Level":""},acceptedAt:nowIso(),acceptedBy:(window.__SHQ?.user?.name||window.__SHQ?.user?.email||""),updatedAt:nowIso()});
+      delivery:{status:ws.ghlLocationId?"Queued":"Not set up",target:ws.ghlLocationId?"Go High Level":""},acceptedAt:nowIso(),acceptedBy:(window.__SHQ?.user?.name||window.__SHQ?.user?.email||""),acceptReason:why||"",updatedAt:nowIso()});
   }
-  await db.collection("signals").doc(id).update({status:"Accepted",leadId:id,decidedAt:nowIso(),decidedBy:(window.__SHQ?.user?.name||window.__SHQ?.user?.email||"Desk")});
+  await db.collection("signals").doc(id).update({status:"Accepted",leadId:id,acceptReason:why||"",decidedAt:nowIso(),decidedBy:(window.__SHQ?.user?.name||window.__SHQ?.user?.email||"Desk")});
   if(enrich)await queueReq({kind:"enrich",leadId:id,note:ENRICH_NOTE});
   else if(ws.ghlLocationId)await queueReq({kind:"deliver",leadId:id},true);
 }
@@ -607,12 +622,13 @@ function drawLeads(){
   m.innerHTML=`<div class="tiles">
     <div class="tile"><span>Open leads</span><b>${all.filter(open).length}</b><small>Accepted, not closed</small></div>
     <div class="tile"><span>Delivered</span><b>${d}</b><small>${ws.ghlLocationId?"Into Go High Level":"No CRM set up"}</small></div>
-    <div class="tile"><span>Engaged</span><b>${all.filter(l=>["Engaged","Meeting","Won"].includes(l.stage)).length}</b><small>Replied, accepted or met</small></div>
+    <div class="tile"><span>Engaged</span><b>${all.filter(l=>["Engaged","Meeting","Quote","Won"].includes(l.stage)).length}</b><small>Replied, accepted or met</small></div>
+    <div class="tile"><span>In quote</span><b>${all.filter(l=>l.stage==="Quote").length}</b><small>${(()=>{const v=all.filter(l=>l.stage==="Quote").reduce((n,l)=>n+(+l.quote?.value||0),0);return v?money(v)+" quoted":"Quotes out, not yet won";})()}</small></div>
     <div class="tile"><span>Won</span><b>${all.filter(l=>l.stage==="Won").length}</b><small>New clients</small></div></div>
   ${audChips(id=>Object.values(leads).filter(x=>(!id||x.audienceId===id)&&open(x)).length)}
   <div class="fbar"><div class="strip">${[["open","Open"],["due","Steps due"],...STAGES.map(s=>[s,s]),["all","All"]].map(([k,l])=>`<button class="chip" type="button" data-lf="${k}" aria-pressed="${leadF===k}">${l}</button>`).join("")}</div>
   <label class="meta">Sort <select class="sel" id="leadSort">${[["accepted","Newest accepted"],["fit","Best fit first"],["aud","By audience"],["company","Company A to Z"]].map(([k,l])=>`<option value="${k}" ${leadSort===k?"selected":""}>${l}</option>`).join("")}</select></label></div>
-  ${list.length?`<div class="tablebox"><table><thead><tr><th>Company</th>${multiAud()?"<th>Audience</th>":""}<th>Signal</th><th>Fit</th><th>Contacts</th><th>Delivery</th><th>Next step</th><th>Stage</th><th>Accepted</th></tr></thead><tbody>${list.map(l=>{const sc=qScore(l.prelim,auds[l.audienceId],l.climateAdj);const dv=l.delivery||{};return `<tr class="click" data-lid="${esc(l._id)}" tabindex="0"><td><span class="name">${esc(l.company)}</span><span class="dom">${esc(l.domain)}</span></td>${multiAud()?`<td>${audTag(l.audienceId)}</td>`:""}<td><span class="stype">${esc(l.signals?.[0]?.type||"")}</span></td><td>${sc!=null?`<span class="score">${meter(sc)}${sc}</span>`:"–"}</td><td class="n">${(l.contacts||[]).length}</td><td><span class="pill ${dv.status==="Delivered"?"p-good":dv.status==="Failed"?"p-bad":dv.status==="Queued"?"p-warn":""}">${esc(dv.status||"Not set up")}</span></td><td style="min-width:200px">${nextStepCell(l)}</td><td><span class="pill ${["Won"].includes(l.stage)?"p-good":["Engaged","Meeting"].includes(l.stage)?"p-info":l.stage==="Lost"?"p-bad":""}">${esc(l.stage||"New")}</span></td><td class="meta">${esc(dShort(l.acceptedAt))}</td></tr>`}).join("")}</tbody></table></div>`
+  ${list.length?`<div class="tablebox"><table><thead><tr><th>Company</th>${multiAud()?"<th>Audience</th>":""}<th>Signal</th><th>Fit</th><th>Contacts</th><th>Delivery</th><th>Next step</th><th>Stage</th><th>Accepted</th></tr></thead><tbody>${list.map(l=>{const sc=qScore(l.prelim,auds[l.audienceId],l.climateAdj);const dv=l.delivery||{};return `<tr class="click" data-lid="${esc(l._id)}" tabindex="0"><td><span class="name">${esc(l.company)}</span><span class="dom">${esc(l.domain)}</span></td>${multiAud()?`<td>${audTag(l.audienceId)}</td>`:""}<td><span class="stype">${esc(l.signals?.[0]?.type||"")}</span></td><td>${sc!=null?`<span class="score">${meter(sc)}${sc}</span>`:"–"}</td><td class="n">${(l.contacts||[]).length}</td><td><span class="pill ${dv.status==="Delivered"?"p-good":dv.status==="Failed"?"p-bad":dv.status==="Queued"?"p-warn":""}">${esc(dv.status||"Not set up")}</span></td><td style="min-width:200px">${nextStepCell(l)}</td><td><span class="pill ${stagePill(l.stage)}">${esc(l.stage||"New")}</span>${l.stage==="Quote"&&l.quote?.value?`<br><span class="meta">${esc(money(l.quote.value))}</span>`:""}</td><td class="meta">${esc(dShort(l.acceptedAt))}</td></tr>`}).join("")}</tbody></table></div>`
   :`<div class="empty"><h2>No leads here yet</h2><p>Accept a signal in the Signals tab and it becomes a lead with its conversation starters, contacts and outreach.</p></div>`}`;
   wireAudChips(m); $("leadSort").onchange=e=>{leadSort=e.target.value;drawLeads();};
   m.querySelectorAll("[data-lf]").forEach(b=>b.onclick=()=>{leadF=b.dataset.lf;drawLeads();});
@@ -631,9 +647,11 @@ function drawLead(){
   <div class="flow">${STAGES.map(s=>`<span class="${s===l.stage?"on":""}">${s}</span>`).join("")}</div>
   <div class="f"><label>Stage<select id="lStage" ${canWrite?"":"disabled"}>${STAGES.map(s=>`<option ${s===l.stage?"selected":""}>${s}</option>`).join("")}</select></label>
    <label>Fit<input readonly value="${sc!=null?sc+" · "+esc(qTier(l.prelim)):"Not scored"}"></label></div>
+  ${quoteSection(l)}
   ${pbSection(l)}
-  <section class="panel" style="gap:8px"><h3>Why now ${(l.signals||[]).some(isCB)?'<span class="cbtag">Crunchbase</span>':""}</h3><p class="why" style="margin:0">${esc(l.whyNow)}</p>
-   ${(l.signals||[]).map(s=>`<div class="sigline"><span class="stype">${esc(s.type)}</span><span>${esc(s.detail)}</span><small>${esc(dShort(s.date))}${s.source?" · "+(safeUrl(s.url)?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.source)}</a>`:esc(s.source)):""}</small></div>`).join("")}</section>
+  ${dealView(l)?standSection(l):""}
+  <section class="panel" style="gap:8px">${dealView(l)?`<details class="orig"><summary>Why it was flagged ${(l.signals||[]).some(isCB)?'<span class="cbtag">Crunchbase</span>':""}</summary><div style="display:grid;gap:8px;margin-top:8px">`:`<h3>Why now ${(l.signals||[]).some(isCB)?'<span class="cbtag">Crunchbase</span>':""}</h3>`}<p class="why" style="margin:0">${esc(l.whyNow)}</p>
+   ${(l.signals||[]).map(s=>`<div class="sigline"><span class="stype">${esc(s.type)}</span><span>${esc(s.detail)}</span><small>${esc(dShort(s.date))}${s.source?" · "+(safeUrl(s.url)?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.source)}</a>`:esc(s.source)):""}</small></div>`).join("")}${dealView(l)?`</div></details>`:""}</section>
   <section class="panel" style="gap:8px"><h3>Who to talk to</h3>
    ${(l.contacts||[]).length?`<div class="contacts">${l.contacts.map(c=>`<div class="person"><span class="av">${esc((c.name||"?").split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase())}</span><div><b>${esc(c.name)}</b><small>${esc(c.title||"")}</small><small>${[c.email&&(esc(c.email)+" "+emailBadge(c)),safeUrl(c.linkedin)?`<a href="${esc(c.linkedin)}" target="_blank" rel="noopener">LinkedIn</a>`:"",c.phone&&esc(c.phone)].filter(Boolean).join(" · ")}</small>${c.source?`<small>${esc(c.source)}</small>`:""}</div></div>`).join("")}</div>`:`<p class="muted" style="margin:0">Start with ${esc(l.firstContact||"the owner or general manager")}. ${l.warmPath?"Warm path: "+esc(l.warmPath):""}</p>`}
    <div class="ctl">${enr?`<span class="pill p-warn">Finding contacts (${esc(enr.status)})</span>`:`<button class="btn sm" type="button" id="lEnrich" ${canWrite?"":"disabled"}>Find contacts</button>`}<span class="toast" id="lEnT"></span></div></section>
@@ -651,7 +669,14 @@ function drawLead(){
   <div class="ctl"><button class="btn" type="button" id="lSaveN" ${canWrite?"":"disabled"}>Save notes</button><span class="toast" id="lNT"></span></div>`;
   $("dClose").onclick=closeDrawer;
   const upd=async(patch,el)=>{try{await db.collection("leads").doc(l._id).update({...patch,updatedAt:nowIso()});if(el)el.textContent="Saved";}catch(e){if(el)el.textContent=saveErr(e);}};
-  $("lStage").onchange=e=>{const s=e.target.value;upd({stage:s,history:[...(l.history||[]),{s,at:nowIso()}]});};
+  $("lStage").onchange=e=>{const s=e.target.value, patch={stage:s,history:[...(l.history||[]),{s,at:nowIso()}]};
+    if(STOP_STAGES.has(s)&&l.play?.id&&!l.play.stopped)patch.play={...l.play,stopped:{at:nowIso(),by:me()?.name||"",reason:"Moved to "+s}};
+    if(s==="Quote"&&!l.quote)patch.quote={value:"",sentAt:todayIso(),link:""};
+    upd(patch);};
+  const qs=$("qSave"); if(qs)qs.onclick=()=>{const raw=String($("qVal").value).replace(/[$,\s]/g,""), v=raw===""?"":+raw;
+    if(raw!==""&&isNaN(v)){$("qT").textContent="Enter the value as a number, e.g. 12500.";return;}
+    const lk=$("qLink").value.trim(); if(lk&&!safeUrl(lk)){$("qT").textContent="The link should start with https://";return;}
+    upd({quote:{value:v,sentAt:$("qSent").value,link:lk}},$("qT"));};
   $("lSaveN").onclick=()=>upd({notes:$("lNotes").value},$("lNT"));
   $("lSaveS").onclick=()=>{const sc={};SCRIPT_KEYS.forEach(([k])=>sc[k]=$("s_"+k).value);upd({scripts:{...sc,editedAt:nowIso(),by:"Edited on the desk"}},$("lST"));};
   d.querySelectorAll("textarea[data-sk]").forEach(ta=>ta.oninput=()=>{const c=d.querySelector(`[data-cc="${ta.dataset.sk}"]`);if(c){const mx=+c.textContent.split("/")[1];c.textContent=ta.value.length+"/"+mx;c.classList.toggle("over",ta.value.length>mx);}});
@@ -749,15 +774,37 @@ function priorFor(l,p,s){const a=stepAct(p,s), scope=ONCE[a]; if(!scope)return n
   if(scope==="lead")return {kind:"carry",e:prior[0]};
   const who=liAs(worker(l)), mine=prior.find(x=>liAs(x.by)===who);
   return mine?{kind:"carry",e:mine}:{kind:"other",e:prior[prior.length-1]};}
+const stageSince=(l,s)=>{const h=(l.history||[]).filter(x=>x.s===s);return h.length?h[h.length-1].at:"";};
+/* The playbook stops once a meeting is booked, a quote is out or the lead is closed, or when someone stops it by hand.
+   Leads already at those stages before this rule count as stopped too, unless someone restarted the playbook. */
+function pbStopped(l){if(!l.play?.id)return null;if(l.play.stopped)return l.play.stopped;
+  if(STOP_STAGES.has(l.stage)&&!l.play.resumedAt)return {at:stageSince(l,l.stage),by:"",reason:"Moved to "+l.stage};return null;}
+const dealView=l=>STAGE_ORD(l.stage)>=STAGE_ORD("Engaged");
+function lastTouch(l){let best=null;for(const [k,e] of Object.entries(l.steps||{})){if(e?.st!=="done")continue;if(best&&String(best.e.at)>=String(e.at))continue;
+  const i=k.indexOf("."),p=playById(k.slice(0,i)),st=p?.steps.find(x=>x.id===k.slice(i+1));best={e,title:st?.title||"Playbook step",ch:st?.ch||""};}return best;}
+function standSection(l){const since=stageSince(l,l.stage), t=lastTouch(l), q=l.quote||{}, n=String(l.notes||"").trim();
+  return `<section class="panel" style="gap:8px"><h3>Where it stands</h3><div class="stand">
+   <span><b>${esc(l.stage)}</b>${since?" since "+esc(dShort(since)):""}</span>
+   ${l.stage==="Quote"&&(q.value||q.sentAt)?`<span>Quote ${q.value!==""&&q.value!=null?esc(money(q.value))+" ":""}${q.sentAt?"sent "+esc(dShort(q.sentAt)):""}</span>`:""}
+   ${t?`<span>Last touch: ${t.ch?esc(CHN[t.ch]||t.ch)+", ":""}${esc(t.title)}${t.e.outcome?" · "+esc(t.e.outcome):""} · ${esc(dShort(t.e.at))}${t.e.by?" · "+esc(t.e.by):""}</span>`:""}
+   ${t?.e?.note?`<span class="meta">${esc(t.e.note)}</span>`:""}
+   <span class="meta">${n?esc(n.length>280?n.slice(0,280)+"…":n):"Keep the deal notes below up to date as it moves."}</span></div></section>`;}
+function quoteSection(l){if(l.stage!=="Quote"&&!(l.quote&&(l.quote.value||l.quote.link)))return "";const q=l.quote||{};
+  return `<section class="panel" style="gap:8px"><h3>Quote</h3><div class="quote f" style="margin:0">
+   <label>Value ($)<input id="qVal" inputmode="decimal" value="${esc(q.value??"")}" ${canWrite?"":"readonly"}></label>
+   <label>Sent<input type="date" id="qSent" value="${esc(dayOnly(q.sentAt))}" ${canWrite?"":"readonly"}></label>
+   <label>Link (optional)<input id="qLink" type="url" placeholder="https://" value="${esc(q.link||"")}" ${canWrite?"":"readonly"}></label></div>
+   <div class="ctl">${canWrite?`<button class="btn sm primary" type="button" id="qSave">Save quote</button>`:""}${safeUrl(q.link)?`<a class="btn sm" href="${esc(q.link)}" target="_blank" rel="noopener">Open quote</a>`:""}<span class="toast" id="qT"></span></div></section>`;}
 function pbState(l){
-  const p=leadPlay(l), log=l.steps||{}, started=!!l.play?.id;
+  const p=leadPlay(l), log=l.steps||{}, started=!!l.play?.id, res=l.play?.resumedAt||"";
   let anchor=l.play?.startedAt||l.acceptedAt||nowIso(), prevDay=0, next=null, done=0;
   const rows=p.steps.map(s=>{let e=log[stepKey(p,s)], other=null;let due=null;
     if(!e){const pr=priorFor(l,p,s);if(pr?.kind==="carry")e={st:"done",at:pr.e.at,by:pr.e.by,outcome:pr.e.outcome,carried:pr.e.play};else if(pr)other=pr.e;}
     if(e&&(e.st==="done"||e.st==="skipped")){done++;prevDay=s.day;if(!e.carried||String(e.at)>String(anchor))anchor=e.at||anchor;}
-    else{due=addDays(anchor,Math.max(0,s.day-prevDay));if(!next)next={s,due};}
+    else{due=addDays(res&&String(res)>String(anchor)?res:anchor,Math.max(0,s.day-prevDay));if(!next)next={s,due};}
     return {s,e,due,other};});
-  return {p,rows,next,done,total:p.steps.length,started,finished:!next};
+  const stopped=pbStopped(l); if(stopped)next=null;
+  return {p,rows,next,done,total:p.steps.length,started,stopped,finished:!next&&!stopped};
 }
 function dueTag(due){if(!due)return "";const d=dayOnly(due),t=todayIso();return d<t?`<span class="pill p-bad">Overdue · ${esc(dShort(d))}</span>`:d===t?`<span class="pill p-warn">Due today</span>`:`<span class="pill">Due ${esc(dShort(d))}</span>`;}
 function callNotes(l){
@@ -810,17 +857,18 @@ function pbChooser(l){
 function pbSection(l){
   if(!l.play?.id)return "";
   const st=pbState(l), ps=plays(), m=me(), pct=Math.round(st.done/Math.max(1,st.total)*100);
-  const view=pbView==="all"?st.rows:st.rows.filter(r=>r.s===st.next?.s);
+  const view=pbView==="all"?st.rows:st.rows.filter(r=>r.s===st.next?.s), stop=st.stopped;
   const ho=l.handoff&&!l.handoff.taken;
   return `<section class="panel pb" style="gap:10px" id="pbSec"><header class="ctl" style="justify-content:space-between"><h3>Playbook</h3>
    <div class="ctl"><label class="meta">Play <select class="sel" id="pbPlay" ${canWrite?"":"disabled"}>${ps.map(p=>`<option value="${esc(p.id)}" ${p.id===st.p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
    <div class="seg" role="group" aria-label="Steps shown"><button type="button" data-pbv="next" aria-pressed="${pbView!=="all"}">Next step</button><button type="button" data-pbv="all" aria-pressed="${pbView==="all"}">All steps</button></div></div></header>
    <p class="meta" style="margin:0">${esc(st.p.about||"")}${st.started?` Started ${esc(dShort(l.play.startedAt))}${l.play.owner?" by "+esc(l.play.owner):""}.`:``}${l.play?.owner&&m&&l.play.owner!==m.name?` <button class="btn sm ghost" type="button" id="pbTake" ${canWrite?"":"disabled"}>Take it over</button>`:""}</p>
-   <div class="pbprog"><span>${st.finished?"All steps done":`Step ${st.done+1} of ${st.total}`}</span><i><em style="width:${pct}%"></em></i><b>${st.done}/${st.total}</b></div>
+   <div class="pbprog"><span>${stop?`Stopped, ${st.done} of ${st.total} done`:st.finished?"All steps done":`Step ${st.done+1} of ${st.total}`}</span><i><em style="width:${pct}%"></em></i><b>${st.done}/${st.total}</b></div>
    ${ho?`<p class="ok" style="margin:0">Ready for a call since ${esc(dShort(l.handoff.at))}${l.handoff.by?", handed over by "+esc(l.handoff.by):""}. <button class="btn sm" type="button" id="pbTakeCall" ${canWrite?"":"disabled"}>Take the call, start Direct Dial</button></p>`:""}
    ${st.finished&&!ho?`<p class="note" style="margin:0">Sequence finished. Move the stage on, switch to another play, or park it.</p>`:""}
+   ${stop?`<div class="note pbstop"><span><b>Playbook stopped${stop.at?" "+esc(dShort(stop.at)):""}.</b> ${esc(stop.reason||"")}${stop.by?" ("+esc(stop.by)+")":""}. No more steps come due, so nothing goes out on autopilot.</span>${canWrite?`<button class="btn sm" type="button" id="pbResume">Restart playbook</button>`:""}</div>`:""}
    <ol class="pbsteps">${view.map(r=>pbStep(l,st,r)).join("")}</ol>
-   ${!ho&&canWrite?`<div class="ctl"><button class="btn sm ghost" type="button" id="pbHand">Hand to a closer now</button></div>`:""}
+   ${!stop&&canWrite?`<div class="ctl">${ho?"":`<button class="btn sm ghost" type="button" id="pbHand">Hand to a closer now</button>`}<button class="btn sm ghost" type="button" id="pbStop">Stop playbook</button></div>`:""}
    <span class="toast" id="pbT"></span></section>`;
 }
 function pbStep(l,st,r){
@@ -856,7 +904,8 @@ async function pbMark(l,p,s,st,extra){
   const k=stepKey(p,s), steps={...(l.steps||{})}, by=me()?.name||"Someone";
   if(st==="undo")delete steps[k];else steps[k]={st,at:nowIso(),by,outcome:extra?.outcome||"",note:extra?.note||""};
   const patch={steps,...pbStartPatch(l,p)};
-  if(st==="done"){const first=!Object.values(l.steps||{}).some(x=>x.st==="done");const ns=stageFor(l,extra?.outcome,first);if(ns!==(l.stage||"New")){patch.stage=ns;patch.history=[...(l.history||[]),{s:ns,at:nowIso()}];}
+  if(st==="done"){const first=!Object.values(l.steps||{}).some(x=>x.st==="done");const ns=stageFor(l,extra?.outcome,first);if(ns!==(l.stage||"New")){patch.stage=ns;patch.history=[...(l.history||[]),{s:ns,at:nowIso()}];
+      if(STOP_STAGES.has(ns)){const pl=patch.play||l.play;if(pl&&!pl.stopped)patch.play={...pl,stopped:{at:nowIso(),by,reason:"Moved to "+ns}};}}
     const autoHand=p.role==="nurturer"&&PB_POS.has(extra?.outcome);
     if((s.handoff||autoHand)&&!(l.handoff&&!l.handoff.taken))patch.handoff={at:nowIso(),by,reason:s.handoff?"Sequence step":"They engaged: "+extra.outcome};}
   delete pbAsk[l._id+k];
@@ -870,6 +919,8 @@ function wirePb(l){
   const sel=$("pbPlay"); if(sel)sel.onchange=()=>{const p=playById(sel.value);if(!p)return;const sim={...l,play:{...l.play,id:p.id}};const n=pbState(sim).rows.filter(r=>r.e?.carried).length, o=pbState(sim).rows.filter(r=>r.other).length;
     pbWrite(l,{play:{...pbStartPatch(l,p).play}},`Switched to ${p.name}.${n?` ${n} step${n===1?" you've":"s you've"} already done ${n===1?"is":"are"} marked complete.`:""}${o?` ${o} LinkedIn step${o===1?" was":"s were"} done by a teammate, so check ${o===1?"it":"them"}.`:""}`);};
   const tk=$("pbTake"); if(tk)tk.onclick=()=>pbWrite(l,{play:{...l.play,owner:me()?.name||""}},"It's yours now.");
+  const sp=$("pbStop"); if(sp)sp.onclick=()=>pbWrite(l,{play:{...l.play,stopped:{at:nowIso(),by:me()?.name||"",reason:"Stopped by hand"}}},"Playbook stopped. No more steps will come due.");
+  const rs=$("pbResume"); if(rs)rs.onclick=()=>pbWrite(l,{play:{...l.play,stopped:null,resumedAt:nowIso()}},"Playbook restarted. The next step is due from today.");
   const hb=$("pbHand"); if(hb)hb.onclick=()=>pbWrite(l,{handoff:{at:nowIso(),by:me()?.name||"",reason:"Handed over by hand"}},"In the call queue.");
   const tc=$("pbTakeCall"); if(tc)tc.onclick=()=>{const p=playById("direct")||plays()[0];pbWrite(l,{handoff:{...l.handoff,taken:nowIso(),takenBy:me()?.name||""},play:{id:p.id,startedAt:nowIso(),owner:me()?.name||"",history:[...(l.play?.history||[]),...(l.play?.id?[{id:l.play.id,startedAt:l.play.startedAt,endedAt:nowIso()}]:[])]}},`Started ${p.name}.`);};
   const p=leadPlay(l);
@@ -892,6 +943,7 @@ function wirePb(l){
     li.querySelectorAll("[data-act]").forEach(a=>a.addEventListener("click",ask));});
 }
 function nextStepCell(l){const st=pbState(l);if(!st.started&&!(l.steps&&Object.keys(l.steps).length))return `<span class="pill p-warn">Choose a playbook</span>`;
+  if(st.stopped)return `<span class="pill">Playbook stopped</span>`;
   if(st.finished)return `<span class="pill p-good">Sequence done</span>`;
   return `<span class="ch ch-${esc(st.next.s.ch)}">${esc(CHN[st.next.s.ch])}</span> ${esc(st.next.s.title)}<br>${dueTag(st.next.due)} <span class="meta">${st.done}/${st.total}</span>`;}
 const isDue=l=>{const st=pbState(l);return st.started&&st.next&&dayOnly(st.next.due)<=todayIso();};
@@ -1458,6 +1510,7 @@ function drawRuns(){
   const month=new Date().toISOString().slice(0,7), credits=rs.filter(r=>String(r.at).startsWith(month)).reduce((s,r)=>s+(+r.credits||0),0);
   const last8=rs.slice(0,8).reverse(), mx=Math.max(1,...last8.map(r=>+r.found||0));
   const fb={};sigs.filter(s=>s.status==="Dismissed"&&s.decidedBy==="Desk").forEach(s=>{fb[s.dismissReason||"Other"]=(fb[s.dismissReason||"Other"]||0)+1;});
+  const ab={};sigs.filter(s=>s.status==="Accepted"&&s.acceptReason).forEach(s=>{ab[s.acceptReason]=(ab[s.acceptReason]||0)+1;});
   const acc=sigs.filter(s=>s.status==="Accepted").length, dec=sigs.filter(s=>s.decidedBy==="Desk"&&s.status!=="New").length;
   const open=reqs.filter(r=>["Queued","Running","Failed"].includes(r.status)).sort((a,b)=>String(b.requestedAt).localeCompare(String(a.requestedAt)));
   m.innerHTML=`<div class="tiles">
@@ -1468,6 +1521,7 @@ function drawRuns(){
   ${last8.length?`<section class="sect"><header><div><h2>Last ${last8.length} sweeps</h2></div><div class="legend"><span><i style="background:var(--accent)"></i>Found</span><span><i style="background:var(--signal)"></i>Worth a look</span></div></header>
    <div class="bars" role="img" aria-label="Signals found and kept per sweep">${last8.map(r=>`<div style="flex-direction:row;align-items:flex-end;gap:2px"><div><b>${+r.found||0}</b><i style="height:${(+r.found||0)/mx*70}px"></i></div><div><b>${+r.kept||0}</b><i class="k" style="height:${(+r.kept||0)/mx*70}px"></i></div></div>`).join("")}</div>
    <div class="blabs">${last8.map(r=>`<span>${esc(dShort(r.at))}</span>`).join("")}</div></section>`:""}
+  ${Object.keys(ab).length?`<section class="sect"><header><div><h2>What the desk added, and why</h2><p>What the good ones have in common, to tune audiences and sources.</p></div></header><div class="strip">${Object.entries(ab).sort((a,b)=>b[1]-a[1]).map(([r,n])=>`<span class="chip">${esc(r)} <b>${n}</b></span>`).join("")}</div></section>`:""}
   ${Object.keys(fb).length?`<section class="sect"><header><div><h2>What the desk dismissed, and why</h2><p>The runner reads these before every sweep and avoids repeating them.</p></div></header><div class="strip">${Object.entries(fb).sort((a,b)=>b[1]-a[1]).map(([r,n])=>`<span class="chip">${esc(r)} <b>${n}</b></span>`).join("")}</div></section>`:""}
   ${open.length?`<section class="sect"><header><div><h2>Requests</h2></div></header><div class="tablebox"><table style="min-width:560px"><thead><tr><th>What</th><th>Status</th><th>Asked</th><th>Note</th></tr></thead><tbody>${open.map(r=>`<tr><td>${esc(r.kind)}${r.leadId?" · "+esc(leads[r.leadId]?.company||r.leadId):r.audienceId?" · "+esc(audName(r.audienceId)):""}</td><td><span class="pill ${r.status==="Failed"?"p-bad":r.status==="Running"?"p-warn":"p-info"}">${esc(r.status)}</span></td><td class="meta">${esc(dShort(r.requestedAt))}</td><td class="meta">${esc(r.note||"")}</td></tr>`).join("")}</tbody></table></div></section>`:""}
   <section class="sect"><header><div><h2>Run log</h2></div></header>${rs.length?`<div class="tablebox"><table><thead><tr><th>When</th><th>Audience</th><th class="n">Found</th><th class="n">Kept</th><th class="n">Dismissed</th><th class="n">Credits</th><th>Sources and notes</th></tr></thead><tbody>${rs.map(r=>`<tr><td class="meta">${esc(dShort(r.at))}</td><td>${esc(r.audienceId?audName(r.audienceId):"All")}</td><td class="n">${r.found??"–"}</td><td class="n">${r.kept??"–"}</td><td class="n">${r.dismissed??"–"}</td><td class="n">${r.credits??0}</td><td class="meta" style="max-width:420px">${esc((r.sources||[]).join(", "))}${(r.notes||[]).length?"<br>"+r.notes.map(esc).join("<br>"):""}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted" style="margin:0">No runs yet.</p>`}</section>`;
