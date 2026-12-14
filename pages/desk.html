@@ -676,7 +676,7 @@ LEAD: ${JSON.stringify({company:l.company,domain:l.domain,city:l.city,industry:l
     const sc={};SCRIPT_KEYS.forEach(([key])=>sc[key]=String(out?.[key]||""));
     await db.collection("leads").doc(l._id).update({scripts:{...sc,builtAt:nowIso(),by:"Claude, from the desk"},updatedAt:nowIso()});
     t.textContent="Written. Edit anything, then Save edits.";
-  }catch(e){t.textContent=e?.code==="not_granted"?"Claude isn't allowed for this page in your view.":e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Couldn't write the outreach. Try again.";}
+  }catch(e){t.textContent=e?.code==="not_granted"?String(e.message||"Claude isn't set up on Signals HQ."):e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Couldn't write the outreach"+(e?.message?": "+String(e.message).slice(0,180):". Try again.");}
   finally{b.disabled=false;}
 }
 
@@ -1122,7 +1122,7 @@ AUDIENCE ICP: ${JSON.stringify({name:icp.name,headline:icp.headline,who:icp.who,
 STAFF RANGE ALREADY SET: ${size||"none"}`;
   let o;
   try{o=await sample.json(prompt,{modelTier:"default"});}
-  catch(e){b.disabled=false;t.textContent=e?.code==="not_granted"?"Claude isn't allowed for this page in your view.":e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Couldn't draft the Crunchbase settings. Try again.";return;}
+  catch(e){b.disabled=false;t.textContent=e?.code==="not_granted"?String(e.message||"Claude isn't set up on Signals HQ."):e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Couldn't draft the Crunchbase settings"+(e?.message?": "+String(e.message).slice(0,180):". Try again.");return;}
   const keys=CB_TYPES.map(x=>x[0]), arr=v=>Array.isArray(v)?v.map(x=>String(x).trim()).filter(Boolean):[];
   const types=arr(o?.types).filter(x=>keys.includes(x));
   document.querySelectorAll('#aForm input[name=cbt]').forEach(x=>x.checked=types.includes(x.value));
@@ -1190,7 +1190,8 @@ function drawSetup(){
     <label>GHL pipeline ID <small>optional, creates an opportunity</small><input id="w_ghlPipelineId" value="${esc(ws.ghlPipelineId)}"></label>
     <label>GHL stage ID<input id="w_ghlStageId" value="${esc(ws.ghlStageId)}"></label>
     <label>Tags on every lead <small>comma separated</small><input id="w_ghlTags" value="${esc((ws.ghlTags||["signals-desk"]).join(", "))}"></label>
-    <label>Weekly digest to <small>emails, one per line</small><textarea id="w_digest" style="min-height:56px">${esc((ws.digestTo||[]).join("\n"))}</textarea></label>
+    <label>Lead alerts go to <small>emails, one per line</small><textarea id="w_digest" style="min-height:56px">${esc((ws.digestTo||[]).join("\n"))}</textarea></label>
+    <label>Lead alerts <small>an email when new Promote or Review opportunities land, from alerts@signalshq.ca</small><select id="w_alerts">${[["daily","Daily summary, 8 am Eastern"],["instant","As they arrive"],["weekly","Weekly, Monday 8 am Eastern"],["off","Off"]].map(([v,l])=>`<option value="${v}" ${v===(ws.alerts?.frequency||"daily")?"selected":""}>${l}</option>`).join("")}</select></label>
     <label>Monthly Seamless.AI credit budget<input type="number" id="w_creditBudget" min="0" value="${+ws.creditBudget||0}"></label>
     <fieldset class="full"><legend>Crunchbase licence</legend>
      <label><input type="radio" name="w_lic" value="hyperweb" ${(ws.crunchbase?.licence||"hyperweb")==="hyperweb"?"checked":""}> Signals HQ's Crunchbase account (managed)</label>
@@ -1206,7 +1207,7 @@ function drawSetup(){
     const kn={...(ws.knowledge||{})};["companyName","website","offer","whoWeHelp","different","voice","senderName","senderRole","bookingLink","mailingAddress","optOut","quebec"].forEach(f=>kn[f]=$("k_"+f).value.trim());kn.proof=lines($("k_proof").value);kn.avoid=lines($("k_avoid").value);
     const rivals=parseRivals($("g_rivals").value);
     const patch={knowledge:kn,competitors:rivals,name:$("w_name").value.trim(),type:$("w_type").value,status:$("w_status").value,sweepDay:$("w_sweepDay").value,ghlLocationId:$("w_ghlLocationId").value.trim(),ghlPipelineId:$("w_ghlPipelineId").value.trim(),ghlStageId:$("w_ghlStageId").value.trim(),
-      ghlTags:$("w_ghlTags").value.split(",").map(s=>s.trim()).filter(Boolean),digestTo:lines($("w_digest").value),creditBudget:+$("w_creditBudget").value||0,enrichOnAccept:$("w_enrichOnAccept").checked,
+      ghlTags:$("w_ghlTags").value.split(",").map(s=>s.trim()).filter(Boolean),digestTo:lines($("w_digest").value),alerts:{...(ws.alerts||{}),frequency:$("w_alerts").value},creditBudget:+$("w_creditBudget").value||0,enrichOnAccept:$("w_enrichOnAccept").checked,
       crunchbase:{...(ws.crunchbase||{}),licence:(document.querySelector("input[name=w_lic]:checked")||{}).value||"hyperweb",tokenBudget:+$("w_cbBudget").value||0,connectedBy:$("w_cbOwner").value.trim()},updatedAt:nowIso()};
     try{if(loaded.wsExists)await db.collection("workspace").doc("profile").update(patch);else await db.collection("workspace").doc("profile").set({...patch,createdAt:nowIso()});
       const n=await syncGuard(rivals,kn.quebec==="bilingual"?"bilingual":"exclude");
@@ -1387,7 +1388,7 @@ OPPORTUNITIES: ${JSON.stringify(facts)}`;
   try{const out=await sample.json(prompt,{modelTier:"default"});let n=0;
     let held=0;for(const x of (out?.lines||[])){const s=picks.find(p=>p._id===x.id);if(!s||!x.line)continue;if(leakWords(x.line,s).length){held++;continue;}await saveTease(s,scrub(x.line,s),"Claude, from the desk");n++;}
     t.textContent=(n?`Wrote ${n} line${n===1?"":"s"}. Check them, then edit anything.`:"No lines saved.")+(held?` ${held} named the company, so the auto line stays for ${held===1?"it":"those"}.`:"");}
-  catch(e){t.textContent=e?.code==="not_granted"?"Claude isn't allowed for this page in your view.":e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Couldn't write the lines. Try again.";}
+  catch(e){t.textContent=e?.code==="not_granted"?String(e.message||"Claude isn't set up on Signals HQ."):e?.code==="rate_limited"?"Claude is busy. Try again in a minute.":"Couldn't write the lines"+(e?.message?": "+String(e.message).slice(0,180):". Try again.");}
   finally{b.disabled=false;}
 }
 function teaseHeadline(n,c){return `${n} ${n===1?"company":"companies"} in your market showing buying signals ${c.windowDays<=31?"this month":"in the last "+c.windowDays+" days"}`;}

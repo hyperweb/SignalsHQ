@@ -36,16 +36,22 @@ services:
         value: ${db.CA_CERT}
       - key: RUNNER_TOKEN
         type: SECRET
-      - key: GOOGLE_CLIENT_ID
-        type: SECRET
-      - key: GOOGLE_CLIENT_SECRET
-        type: SECRET
-      - key: GOOGLE_REFRESH_TOKEN
-        type: SECRET
       - key: RESEND_API_KEY
         type: SECRET
+      - key: RESEND_WEBHOOK_SECRET
+        type: SECRET
       - key: MAIL_FROM
-        value: Signals HQ <signals@signalshq.ca>
+        value: Signals HQ <signin@signalshq.ca>
+      - key: ALERTS_FROM
+        value: Signals HQ <alerts@signalshq.ca>
+      - key: ONBOARDING_FROM
+        value: Signals HQ <hello@signalshq.ca>
+      - key: MAIL_REPLY_TO
+        value: hello@signalshq.ca
+      - key: MAIL_REPLY_DOMAIN
+        value: reply.signalshq.ca
+      - key: LEAD_ALERTS
+        value: "off"
       - key: ANTHROPIC_API_KEY
         type: SECRET
       - key: FIRECRAWL_API_KEY

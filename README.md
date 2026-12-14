@@ -11,13 +11,14 @@ The HQ and desk pages are the same pages that ran as Claude artifacts. A small r
 | `sample` (asks Claude) | Anthropic API |
 | `mcp` Firecrawl | Firecrawl API |
 | `mcp` Crunchbase | Crunchbase API v4 (staff only) |
-| `mcp` Gmail, Claude Code Remote | Not wired yet (round two). The pages fall back cleanly: runner requests wait for its next pass |
+| `mcp` Mail | Signals HQ's own email through Resend (staff only): onboarding questions, replies, forwarded client emails. No personal mailbox |
+| `mcp` Claude Code Remote | Not wired. Runner requests wait for its next pass |
 
 ## Who sees what
 
 - **Hyperweb team** (`staff`): HQ, every desk, and People and access. Desks open in team view.
 - **Agency partners and clients**: only the desks ticked for them, in client view. "View only" people can look but not change anything.
-- Everyone signs in with a one-time link emailed from Gmail. No passwords.
+- Everyone signs in with a one-time link emailed from signin@signalshq.ca. No passwords.
 
 ## Deploy on DigitalOcean (one time)
 
@@ -25,8 +26,8 @@ The HQ and desk pages are the same pages that ran as Claude artifacts. A small r
 2. **App.** Apps > Create App > GitHub > `hyperweb/SignalsHQ`, branch `main`. Then Settings > App Spec > Edit, and paste `.do/app.yaml`. This attaches the database, sets the region to Toronto and adds the domain.
 3. **Secrets.** In the app's Settings > Environment Variables, fill in each `SECRET`:
    - `RUNNER_TOKEN`: any random string of 40+ characters (e.g. from a password manager). The Claude runner uses it.
-   - `RESEND_API_KEY` and `MAIL_FROM` (e.g. `Signals HQ <signals@signalshq.ca>`): sends sign-in links. The sending domain must be verified in Resend.
-   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` (optional, round two): a Google Cloud OAuth client for carl@hyperweb.ca with the `gmail.send` scope, for outreach sent as Carl (steps below).
+   - `RESEND_API_KEY`: all email (see Email below).
+   - `RESEND_WEBHOOK_SECRET`: the signing secret (`whsec_…`) of the Resend webhook for received email.
    - `ANTHROPIC_API_KEY`, `FIRECRAWL_API_KEY`, `CRUNCHBASE_API_KEY`.
 4. **Domain.** The app lives at app.signalshq.ca (DNS managed in DigitalOcean; signals.hyperweb.ca still works and forwards people there). At the registrar for signalshq.ca, add a `CNAME` record: `app` pointing to the app's `ondigitalocean.app` address (shown under Settings > Domains). DigitalOcean issues the certificate on its own.
 5. **First person.** In the app's Console tab, run:
@@ -35,12 +36,27 @@ The HQ and desk pages are the same pages that ran as Claude artifacts. A small r
 
 Until `RESEND_API_KEY` is in, sign-in links are written to the app's runtime log instead of emailed.
 
-### Gmail sending (gmail.send)
+## Email
 
-1. Google Cloud Console > new project "Signals HQ" > enable the **Gmail API**.
-2. OAuth consent screen: Internal (Workspace), app name "Signals HQ".
-3. Credentials > Create OAuth client ID > Web application. Add `https://developers.google.com/oauthplayground` as a redirect URI.
-4. In the OAuth Playground, tick "Use your own OAuth credentials", enter the client ID and secret, authorise `https://www.googleapis.com/auth/gmail.send` as carl@hyperweb.ca, and exchange for a refresh token.
+Signals HQ runs its own email on its own domains through Resend. It never uses a personal or Hyperweb mailbox.
+
+| What | From | Replies go to |
+| --- | --- | --- |
+| Sign-in links | `MAIL_FROM`, signin@signalshq.ca | hello@signalshq.ca |
+| Lead alerts to desk people | `ALERTS_FROM`, alerts@signalshq.ca | hello@signalshq.ca |
+| Onboarding questions to a new client | `ONBOARDING_FROM`, hello@signalshq.ca | `q-<thread>@reply.signalshq.ca`, read back into HQ onboarding |
+
+**Receiving.** reply.signalshq.ca (`MAIL_REPLY_DOMAIN`) has its MX at Resend. Resend posts each message to `POST /api/inbound/resend` (webhook event `email.received`, signed with `RESEND_WEBHOOK_SECRET`). Messages are stored in the `mail` space, which only the Signals HQ team can read. Any address works:
+
+- `q-<thread>@` replies to onboarding questions
+- `clients@` forward a client's email here, then use Find forwarded emails in HQ onboarding
+- `<desk>-alerts@` subscribe this to tender or news alerts, and set `{"address":"<desk>-alerts"}` on an Alert inbox source
+
+hello@signalshq.ca and the rest of the root domain stay on Google Workspace.
+
+**Lead alerts** (`lib/notify.js`). Every 5 minutes each desk is checked for new Promote or Review signals. They go to the desk's "Lead alerts go to" list (Setup) instantly, as a daily summary after 8 am Eastern (default) or weekly on Monday. The first pass on a desk only records what's there. Every email has a one-click stop link. `LEAD_ALERTS=on` sends; anything else writes what would go out to the runtime log.
+
+**Runner.** `POST /api/runner/mail/send` `{to, subject, body, replyThreadId?}` sends onboarding email (first looks, questions) the same way.
 
 ## Moving the data over
 
@@ -73,7 +89,7 @@ The scheduled Claude runner reads and writes desk data with `Authorization: Bear
 | --- | --- |
 | **Catalog** | One record per source: name, UTM code, listening method, config, kind (account, project or market moment), schedule and status |
 | **Packs** | Bundles of sources, e.g. Core and the Arborist pack. Tick a pack for a desk and it gets every source in it |
-| **Desk access** | Per desk: packs, territory (towns or regions), daily cap, pause. Per desk and source: From packs, On, Hyperweb only or Off, plus parameters (`areas`, `keywords`, `exclude`, a desk's own inbox `query`) |
+| **Desk access** | Per desk: packs, territory (towns or regions), daily cap, pause. Per desk and source: From packs, On, Hyperweb only or Off, plus parameters (`areas`, `keywords`, `exclude`, a desk's own alert `address`) |
 | **Pool** | Everything a source finds is stored once, de-duplicated, optionally screened by Claude against the source's keep rule, then routed |
 | **Activity** | Every run, and where each item went |
 
@@ -81,7 +97,7 @@ The scheduled Claude runner reads and writes desk data with `Authorization: Bear
 
 **Hyperweb only is enforced by the server.** Items marked `hqOnly` are filtered out of every page-data read for partners and clients, can't be changed by them, and never appear in the client tease.
 
-**Listening methods** (configure, don't code): open-data feed (RSS/Atom, GeoJSON or OGC API, ArcGIS, JSON, CSV), page watch, registry compare, alert inbox (Gmail; needs the `gmail.readonly` scope), Claude runner, manual or paid import. The scheduler checks every minute for due feed, page watch, registry and inbox sources; daily, weekly and monthly sources run at 5:40 am Eastern.
+**Listening methods** (configure, don't code): open-data feed (RSS/Atom, GeoJSON or OGC API, ArcGIS, JSON, CSV), page watch, registry compare, alert inbox (emails to an address on reply.signalshq.ca), Claude runner, manual or paid import. The scheduler checks every minute for due feed, page watch, registry and inbox sources; daily, weekly and monthly sources run at 5:40 am Eastern.
 
 **Where items land on a desk.** Account and project signals go to the desk's `signals` collection with `sourceId`, `sourceCode` and `sourceName`, tagged on the card. Market moments go to a `moments` collection and show as their own lane at the top of the Signals tab. Accepting a signal copies `sourceId`, `sourceCode` and UTM values onto the lead, so the scorecard (found, delivered, held, accepted, won) runs per source.
 
@@ -117,8 +133,9 @@ server.js              routes: sign-in, pages, page data API, admin, runner API
 lib/store.js           document store (set, merge-update, delete, queries, change events)
 lib/auth.js            email-link sign-in, sessions, who can open which desk
 lib/connectors.js      Firecrawl, Crunchbase and Claude calls made for the pages
-lib/mail.js            sign-in email via Resend (falls back to Gmail, then the log)
-lib/gmail.js           Gmail API sender and reader
+lib/mail.js            outgoing email via Resend (or the log when it isn't set up)
+lib/inbox.js           received email: webhook, storage, the Mail connector for HQ
+lib/notify.js          lead alerts to desk people
 lib/sources.js         signal source catalog, packs, desk access, routing, scheduler
 lib/methods.js         listening methods: feed, page watch, registry, alert inbox
 lib/views.js           sign-in, desk chooser, People and access, page wrapper

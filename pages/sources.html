@@ -116,7 +116,7 @@ const EXAMPLES={
   feed:{url:"https://api.weather.gc.ca/collections/weather-alerts/items?f=json&bbox=-80.3,43.1,-79.5,43.7&limit=200",where:[{field:"alert_type",op:"in",value:"warning,watch"},{field:"status_en",op:"ne",value:"ended"}],keywords:"wind,freezing rain,ice,thunderstorm,snow squall",map:{key:"_id",title:"{alert_name_en}: {feature_name_en}",detail:"alert_text_en",date:"publication_datetime",area:"feature_name_en",severity:"alert_type"}},
   page_watch:{urls:[{url:"https://www.example.ca/development-applications",label:"Example town, development applications",area:"Oakville"}],keywords:"site plan,rezoning,subdivision",exclude:"",watch:"links"},
   registry:{url:"https://example.ca/registry.csv",format:"csv",map:{key:"Corporation Number",title:"{Corporation Name}",detail:"Manager: {Management Company}",area:"City"},watchFields:["Management Company"]},
-  alert_inbox:{query:"to:signals-maplehill@hyperweb.ca newer_than:3d",keywords:"tree,arbor,forestry,vegetation,grounds,landscap"},
+  alert_inbox:{address:"maplehill-alerts",days:3,keywords:"tree,arbor,forestry,vegetation,grounds,landscap"},
   runner:{instructions:"Search news from the last 7 days for property sales, REIT acquisitions and new owners of commercial or multi-unit properties in the desk's areas. One item per deal: company (the buyer), area, url, date, detail.",tools:"Firecrawl search"},
   manual:{map:{title:"title",company:"company",area:"area",url:"url",date:"date",detail:"detail"}},
 };

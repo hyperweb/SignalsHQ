@@ -11,6 +11,8 @@ const views = require("./lib/views");
 const sources = require("./lib/sources");
 const plans = require("./lib/plans");
 const billing = require("./lib/billing");
+const inbox = require("./lib/inbox");
+const notify = require("./lib/notify");
 
 const app = express();
 app.set("trust proxy", 1);
@@ -33,6 +35,16 @@ app.disable("x-powered-by");
 app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "1mb" }), async (req, res) => {
   try { res.json(await billing.webhook(req.body, req.get("stripe-signature"))); }
   catch (e) { console.error("[stripe]", e.message); res.status(e.code === "invalid_argument" ? 400 : 500).json({ code: e.code || "unavailable", message: e.message }); }
+});
+// Resend inbound email (email.received). Raw body for the Svix signature check.
+app.post("/api/inbound/resend", express.raw({ type: "*/*", limit: "2mb" }), async (req, res) => {
+  try {
+    inbox.verify(req.body, req.headers);
+    res.json(await inbox.receive(JSON.parse(req.body.toString("utf8"))));
+  } catch (e) {
+    console.error("[inbound]", e.message);
+    res.status(e.code === "invalid_argument" ? 400 : e.code === "not_granted" ? 401 : 500).json({ code: e.code || "unavailable", message: e.message });
+  }
 });
 app.use(express.json({ limit: "2mb" }));
 
@@ -89,6 +101,21 @@ app.get("/auth/verify", wrap(async (req, res) => {
   res.redirect(r.next || "/");
 }));
 app.post("/logout", wrap(async (req, res) => { await auth.logout(req); auth.clearSessionCookie(res); res.redirect("/login"); }));
+
+// ---------- lead alert opt-out (link in every alert email; the POST also serves one-click unsubscribe) ----------
+app.get("/alerts/stop", (req, res) => {
+  const { d, e, t } = req.query;
+  if (!notify.checkStop(String(d || ""), String(e || ""), String(t || ""))) return res.status(400).send(views.message("Link not valid", "This stop link isn't valid. Reply to any alert email and we'll take you off the list."));
+  const esc = auth.escapeHtml;
+  res.send(views.message("Stop lead alerts?", `Stop lead alert emails to ${e} for this desk?`).replace('<a class="btn" href="/">Back</a>', () =>
+    `<form method="post" action="/alerts/stop"><input type="hidden" name="d" value="${esc(d)}"><input type="hidden" name="e" value="${esc(e)}"><input type="hidden" name="t" value="${esc(t)}"><button class="btn primary" type="submit">Stop these emails</button></form>`));
+});
+app.post("/alerts/stop", express.urlencoded({ extended: false }), wrap(async (req, res) => {
+  const d = String(req.body.d || req.query.d || ""), e = String(req.body.e || req.query.e || ""), t = String(req.body.t || req.query.t || "");
+  if (!notify.checkStop(d, e, t)) return res.status(400).send(views.message("Link not valid", "This stop link isn't valid. Reply to any alert email and we'll take you off the list."));
+  await notify.stop(d, e);
+  res.send(views.message("Lead alerts stopped", `We won't send lead alerts for this desk to ${e} any more. You can turn them back on in the desk's Setup.`));
+}));
 
 // ---------- session middleware ----------
 const needUser = wrap(async (req, res, next) => {
@@ -338,6 +365,11 @@ app.get(`${R}/sources/due`, needRunner, wrap(async (req, res) => res.json({ due:
 app.post(`${R}/sources/:id/items`, needRunner, wrap(async (req, res) => {
   try { res.json(await sources.push(req.params.id, { scope: String(req.body.desk || req.body.scope || ""), items: req.body.items, note: req.body.note })); } catch (e) { SE(res, e); }
 }));
+// Email from the runner (first looks, onboarding questions) goes out through Signals HQ's own domain, never a personal mailbox.
+// Body: { to, subject, body, replyThreadId? }. Replies come back to the thread and show in HQ onboarding.
+app.post(`${R}/mail/send`, needRunner, wrap(async (req, res) => {
+  try { res.json(await inbox.tools.send_message(req.body || {})); } catch (e) { sendErr(res, e); }
+}));
 // Remove every document in one desk's space (used when HQ deletes a desk). HQ itself can't be removed this way.
 app.post(`${R}/delete-space`, needRunner, wrap(async (req, res) => {
   const space = String(req.body.space || "");
@@ -350,4 +382,4 @@ app.post(`${R}/delete-space`, needRunner, wrap(async (req, res) => {
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ code: "unavailable", message: "Server error" }); });
 
 const port = +process.env.PORT || 8080;
-migrate().then(() => app.listen(port, () => { console.log(`Signals HQ on :${port}`); sources.startScheduler(); })).catch((e) => { console.error("Startup failed:", e); process.exit(1); });
+migrate().then(() => app.listen(port, () => { console.log(`Signals HQ on :${port}`); sources.startScheduler(); notify.startScheduler(); })).catch((e) => { console.error("Startup failed:", e); process.exit(1); });
