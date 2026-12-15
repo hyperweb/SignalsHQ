@@ -13,6 +13,8 @@ const plans = require("./lib/plans");
 const billing = require("./lib/billing");
 const inbox = require("./lib/inbox");
 const notify = require("./lib/notify");
+const yearReview = require("./lib/yearreview");
+const yearViews = require("./lib/yearreview-views");
 
 const app = express();
 app.set("trust proxy", 1);
@@ -154,7 +156,7 @@ app.get("/desk/:id", needUser, wrap(async (req, res) => {
   if (!auth.access(req.user, space).read) return res.status(403).send(views.message("No access", "Your account doesn't have this desk. Ask the Signals HQ team to add it."));
   const desk = await store.getDoc("hq", `desks/${req.params.id}`);
   if (!desk.exists) return res.status(404).send(views.message("Desk not found", "There's no desk at this address."));
-  res.send(views.page("desk", space, req.user, { deskName: desk.data.name }));
+  res.send(views.page("desk", space, req.user, { deskName: desk.data.name, yirYear: yearReview.deskYear() }));
 }));
 app.get("/sources", needUser, (req, res) => (req.user.role === "staff" ? res.send(views.sources(req.user)) : res.redirect("/")));
 app.get("/admin", needUser, (req, res) => (req.user.role === "staff" ? res.send(views.admin(req.user)) : res.redirect("/")));
@@ -172,6 +174,53 @@ async function leadGate(space, path, actor) {
   await plans.accept(deskId, { signalId: d.id, company: sig.exists ? String(sig.data.company || "") : "", user: actor });
 }
 const actorOf = (u) => ({ id: u.id, name: u.name || u.email });
+
+// ---------- Year in Review ----------
+// Team builds and sends at /year-review. The story itself is public at /y/<random id>, so clients can open it
+// from the email without signing in. It's a snapshot: numbers are as they stood when it was built.
+const reviewYear = (req) => { const y = +req.query.year || +req.body?.year; return y >= 2025 && y <= 2100 ? y : +new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric" }).format(new Date()); };
+const sameSite = (req) => { const o = req.get("origin"); return !o || [baseUrl(req), `${req.protocol}://${req.get("host")}`].includes(o.replace(/\/$/, "")); };
+const flashes = new Map();
+app.get("/year-review", needUser, wrap(async (req, res) => {
+  if (req.user.role !== "staff") return res.redirect("/");
+  const year = reviewYear(req), flash = flashes.get(req.user.id); flashes.delete(req.user.id);
+  res.send(yearViews.builder({ user: req.user, desks: await yearReview.desksForPicker(year), reviews: await yearReview.list(), year, flash, opens: await yearReview.opens() }));
+}));
+app.post("/year-review/build", needUser, express.urlencoded({ extended: false }), wrap(async (req, res) => {
+  if (req.user.role !== "staff" || !sameSite(req)) return res.status(403).send(views.message("Not allowed", "Only the Signals HQ team can build a Year in Review."));
+  try { await yearReview.create({ scope: String(req.body.scope || "all"), year: reviewYear(req), user: req.user }); flashes.set(req.user.id, { ok: true, text: "Built. Preview it below, then send." }); }
+  catch (e) { flashes.set(req.user.id, { ok: false, text: e.message }); }
+  res.redirect(303, "/year-review");
+}));
+app.post("/year-review/:id/send", needUser, express.urlencoded({ extended: false }), wrap(async (req, res) => {
+  if (req.user.role !== "staff" || !sameSite(req)) return res.status(403).send(views.message("Not allowed", "Only the Signals HQ team can send a Year in Review."));
+  try { const to = await yearReview.send(req.params.id, { to: req.body.to, note: req.body.note, user: req.user }); flashes.set(req.user.id, { ok: true, text: `Sent to ${to.join(", ")}.` }); }
+  catch (e) { flashes.set(req.user.id, { ok: false, text: e.message }); }
+  res.redirect(303, "/year-review");
+}));
+// From the button on a desk: anyone with access to the desk sees its story, built live
+app.get("/desk/:id/year-in-review", needUser, wrap(async (req, res) => {
+  const deskId = req.params.id;
+  if (!auth.access(req.user, `desk:${deskId}`).read) return res.status(403).send(views.message("No access", "Your account doesn't have this desk. Ask the Signals HQ team to add it."));
+  const year = +req.query.year >= 2025 ? +req.query.year : yearReview.deskYear() || reviewYear(req);
+  let y; try { y = await yearReview.forDesk(deskId, year); } catch (e) { if (e.code === "not_found") return res.status(404).send(views.message("Desk not found", "There's no desk at this address.")); throw e; }
+  const staff = req.user.role === "staff";
+  if (!staff) yearReview.noteOpen(deskId, year, req.user).catch((e) => console.error("[year-review]", e.message));
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  res.send(yearViews.story({ y, preview: true, banner: staff ? "Team view. Opens here are not counted." : "" }));
+}));
+app.get("/y/:id", wrap(async (req, res) => {
+  const y = await yearReview.get(req.params.id);
+  if (!y) return res.status(404).send(views.message("Not found", "This Year in Review link isn't valid. Reply to the email and we'll send a fresh one."));
+  const me = await auth.sessionUser(req).catch(() => null);
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  res.send(yearViews.story({ y, preview: (me && me.role === "staff") || y.status !== "sent" }));
+}));
+app.post("/y/:id/seen", express.urlencoded({ extended: false }), wrap(async (req, res) => {
+  const me = await auth.sessionUser(req).catch(() => null);
+  if (!(me && me.role === "staff")) await yearReview.seen(req.params.id, +req.body.i || 0, +req.body.of || 0).catch(() => {});
+  res.status(204).end();
+}));
 
 // ---------- page data API ----------
 const S = "/api/s/:space";
