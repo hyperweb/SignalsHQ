@@ -125,6 +125,7 @@ python3 /tmp/shq.py push-items facilities-hires @items.json --desk <desk id>
 - **Sending** emails the link from hello@signalshq.ca to the desk's lead alert list (editable before sending), with an optional opening note.
 - **The link** is public and unguessable (`/y/<id>`, noindex), so clients open it without signing in. The team sees a preview banner and their views aren't counted. Opens and the furthest slide reached show on the Year in Review page.
 - **Sound:** the Signals HQ sound mark (a quiet hush and soft pings in step with the sweep), on by default after the first tap, with a mute button that's remembered.
+- **On every desk:** in December (this year) and January (last year), each desk shows a large **Your Year in Review** button at the top. It builds that desk's story live, for anyone with access to the desk, at `/desk/<id>/year-in-review`. Partner and client opens are counted on the Year in Review page; the team's aren't. `YEAR_IN_REVIEW=always` keeps the button on all year, `off` hides it.
 - Try it locally with fictional sample desks: `node scripts/demo-year-review.js` (refuses to run against a hosted database).
 
 ## Run locally
