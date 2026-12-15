@@ -116,6 +116,17 @@ python3 /tmp/shq.py push-items facilities-hires @items.json --desk <desk id>
 | `GET /api/runner/sources/due` | Runner sources that are due, with each desk's territory and parameters |
 | `POST /api/runner/sources/:id/items` `{desk?, items, note?}` | Pool, screen and route items |
 
+## Year in Review
+
+**Year in Review** in the top bar (Signals HQ team only) builds a tap-through, phone-first story of a desk's year: signals found, leads identified, the radar of every contact, top reasons for dismissing, sources, towns, signal types, where leads are now, month by month, and three recommendations for next year. **All desks** builds the same story across every desk, with a desk-by-desk slide, for the team and partners.
+
+- **Numbers** come straight from the desk's data (`signals`, `leads`, `workspace/profile`) for the calendar year, in Eastern time. Items held as *Hyperweb only* are never counted. Recommendations are plain rules over those numbers (`recommend()` in `lib/yearreview.js`), so nothing is made up.
+- **Snapshots.** Each build is stored at `hq/yearReviews/<id>`; the client's link keeps showing what was sent. Building again replaces the unsent draft for that desk.
+- **Sending** emails the link from hello@signalshq.ca to the desk's lead alert list (editable before sending), with an optional opening note.
+- **The link** is public and unguessable (`/y/<id>`, noindex), so clients open it without signing in. The team sees a preview banner and their views aren't counted. Opens and the furthest slide reached show on the Year in Review page.
+- **Sound:** the Signals HQ sound mark (a quiet hush and soft pings in step with the sweep), on by default after the first tap, with a mute button that's remembered.
+- Try it locally with fictional sample desks: `node scripts/demo-year-review.js` (refuses to run against a hosted database).
+
 ## Run locally
 
 ```
