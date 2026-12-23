@@ -101,6 +101,10 @@ html.brand:root:root{
 .brand .s-Paused{background:var(--sunk)!important;color:var(--fg)!important}
 .brand .s-Live,.brand .e-on{background:var(--good-soft);color:var(--good)}
 
+/* Guided walkthrough (public/walkthrough) */
+html{--wt-bg:var(--surface);--wt-fg:var(--fg);--wt-muted:var(--muted);--wt-line:var(--line);--wt-accent:var(--accent);--wt-on-accent:var(--accent-fg)}
+html.brand{--wt-dim:rgba(3,10,20,.8);--wt-line:rgba(157,177,195,.26);--wt-font:var(--f-body);--wt-title-font:var(--f-body);--wt-btn-radius:999px;--wt-radius:16px}
+
 /* Header bar */
 .brand .shq-bar{background:rgba(3,10,20,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom-color:var(--line);font-family:var(--f-body);color:var(--fg)}
 .brand .shq-bar a[aria-current]{border-bottom-color:var(--accent);font-weight:700}

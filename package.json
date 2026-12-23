@@ -7,7 +7,8 @@
     "start": "node server.js",
     "import": "node scripts/import.js",
     "add-user": "node scripts/add-user.js",
-    "seed-sources": "node scripts/seed-sources.js"
+    "seed-sources": "node scripts/seed-sources.js",
+    "check-tour": "node scripts/check-tour.mjs --tour public/walkthrough/desk.tour.js --src pages/desk.html"
   },
   "license": "UNLICENSED",
   "dependencies": {

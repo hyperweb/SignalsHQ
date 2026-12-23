@@ -128,6 +128,15 @@ python3 /tmp/shq.py push-items facilities-hires @items.json --desk <desk id>
 - **On every desk:** in December (this year) and January (last year), each desk shows a large **Your Year in Review** button at the top. It builds that desk's story live, for anyone with access to the desk, at `/desk/<id>/year-in-review`. Partner and client opens are counted on the Year in Review page; the team's aren't. `YEAR_IN_REVIEW=always` keeps the button on all year, `off` hides it.
 - Try it locally with fictional sample desks: `node scripts/demo-year-review.js` (refuses to run against a hosted database).
 
+## Desk walkthrough
+
+Clients and partners are offered a short guided walkthrough the first time they open a desk. They can skip it, turn walkthroughs off, or run it again from **Walkthrough** in the top bar. The Signals HQ team isn't offered it automatically.
+
+- `public/walkthrough/desk.tour.js` holds the steps and wording. `walkthrough.js` and `.css` are the engine, shared with other products through the guided-walkthrough skill; don't put desk wording in them.
+- Steps point at `data-tour="..."` markers in `pages/desk.html`. If a marker isn't on the page (no plan, no leads yet), that step is left out.
+- **When the desk changes:** run `npm run check-tour`. It fails on a missing marker and lists what changed since the steps were last reviewed. For something clients should hear about, add a step with `since: <next version>` and raise `version`: people who've seen the old one get only the new steps.
+- What each person has seen is in `user_tours`, kept with their account.
+
 ## Run locally
 
 ```

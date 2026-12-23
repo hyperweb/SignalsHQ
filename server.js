@@ -340,6 +340,26 @@ app.post("/api/users/search", needUser, wrap(async (req, res) => {
   res.json({ hits: r.rows.map((u) => ({ id: u.id, name: u.name || u.email.split("@")[0], guest: u.role !== "staff" })) });
 }));
 
+// ---------- walkthroughs: what this person has seen, and whether they turned them off ----------
+// Kept with the account, not the browser, and open to view-only people: it never touches desk data.
+const TOUR_ID = /^[a-z0-9-]{1,40}$/;
+app.get("/api/tours/:tour", needUser, wrap(async (req, res) => {
+  const r = await pool.query("SELECT tour, version, status, step, off FROM user_tours WHERE user_id=$1 AND tour IN ($2,'*')", [req.user.id, req.params.tour]);
+  const t = r.rows.find((x) => x.tour === req.params.tour);
+  res.json({ version: t?.version || 0, status: t?.status || "", step: t?.step || "", off: !!r.rows.find((x) => x.tour === "*")?.off });
+}));
+app.post("/api/tours/:tour", needUser, wrap(async (req, res) => {
+  const tour = req.params.tour, b = req.body || {};
+  if (!TOUR_ID.test(tour)) return sendErr(res, { code: "invalid_argument", message: "Bad walkthrough name" });
+  if (Number.isInteger(b.version) && b.version > 0 && b.version < 1e6)
+    await pool.query(`INSERT INTO user_tours (user_id, tour, version, status, step) VALUES ($1,$2,$3,$4,$5)
+      ON CONFLICT (user_id, tour) DO UPDATE SET version=GREATEST(user_tours.version, EXCLUDED.version), status=EXCLUDED.status, step=EXCLUDED.step, updated_at=now()`,
+    [req.user.id, tour, b.version, b.status === "done" ? "done" : "skipped", String(b.step || "").slice(0, 60)]);
+  if (typeof b.off === "boolean")
+    await pool.query("INSERT INTO user_tours (user_id, tour, off) VALUES ($1,'*',$2) ON CONFLICT (user_id, tour) DO UPDATE SET off=EXCLUDED.off, updated_at=now()", [req.user.id, b.off]);
+  res.json({ ok: true });
+}));
+
 // ---------- admin (staff) ----------
 const needStaff = (req, res, next) => (req.user.role === "staff" ? next() : res.status(403).json({ code: "not_granted", message: "Signals HQ team only" }));
 app.get("/api/admin/users", needUser, needStaff, wrap(async (req, res) => {

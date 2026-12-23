@@ -1,0 +1,33 @@
+/* Guided walkthrough look. Set the --wt-* variables in the product's own CSS to match its brand. */
+.wt-root,.wt-menu,.wt-launch{--_bg:var(--wt-bg,#fff);--_fg:var(--wt-fg,#141b26);--_mut:var(--wt-muted,#5a6475);--_line:var(--wt-line,rgba(20,27,38,.16));--_acc:var(--wt-accent,#1d4ed8);--_onacc:var(--wt-on-accent,#fff);--_dim:var(--wt-dim,rgba(10,16,28,.62));--_rad:var(--wt-radius,14px)}
+.wt-root{position:fixed;inset:0;z-index:2147483000;font:400 15px/1.5 var(--wt-font,inherit);color:var(--_fg)}
+.wt-root *{box-sizing:border-box}
+.wt-block{position:absolute;inset:0}
+.wt-spot{position:fixed;border-radius:var(--wt-spot-radius,14px);box-shadow:0 0 0 200vmax var(--_dim);outline:2px solid var(--_acc);pointer-events:none}
+.wt-spot::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid var(--_acc);opacity:0;animation:wt-ring 2.4s ease-out infinite}
+@keyframes wt-ring{0%{opacity:.7;transform:none}70%,100%{opacity:0;inset:-14px}}
+.wt-notarget .wt-spot{display:none}.wt-notarget .wt-block{background:var(--_dim)}
+.wt-card{position:fixed;left:0;top:0;width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:20px;background:var(--_bg);border:1px solid var(--_line);border-radius:var(--_rad);box-shadow:0 18px 50px rgba(0,0,0,.35);outline:none}
+.wt-intro .wt-card{width:min(440px,calc(100vw - 24px));padding:28px}
+.wt-in>*{animation:wt-in .22s ease-out}@keyframes wt-in{from{opacity:0}to{opacity:1}}
+.wt-root .wt-title{margin:0 34px 6px 0;font-family:var(--wt-title-font,inherit);font-size:18px;font-weight:700;line-height:1.25;color:var(--_fg);letter-spacing:0;text-transform:none;text-wrap:balance}
+.wt-intro .wt-title{font-size:24px}
+.wt-body{margin:0;color:var(--_fg);text-wrap:pretty}
+.wt-bar{height:3px;margin:16px 0 12px;border-radius:3px;background:var(--_line);overflow:hidden}.wt-bar i{display:block;height:100%;background:var(--_acc)}
+.wt-row{display:flex;align-items:center;gap:8px}.wt-intro .wt-row{margin-top:20px}
+.wt-count{margin-right:auto;color:var(--_mut);font-size:13px;font-variant-numeric:tabular-nums}
+.wt-btn{font:600 14px/1.2 var(--wt-font,inherit);min-height:40px;padding:0 16px;border-radius:var(--wt-btn-radius,8px);border:1px solid var(--_line);background:transparent;color:var(--_fg);cursor:pointer}
+.wt-btn:hover{border-color:var(--_acc)}
+.wt-btn.wt-primary{background:var(--_acc);border-color:var(--_acc);color:var(--_onacc)}
+.wt-btn.wt-link{border:0;padding:0;min-height:32px;margin-top:8px;color:var(--_mut);font-weight:500;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.wt-btn.wt-x{position:absolute;right:10px;top:10px;width:36px;min-height:36px;padding:0;border:0}
+.wt-x::before,.wt-x::after{content:"";position:absolute;left:11px;top:17px;width:14px;height:2px;background:var(--_mut);transform:rotate(45deg)}.wt-x::after{transform:rotate(-45deg)}
+.wt-root :focus-visible,.wt-menu :focus-visible{outline:2px solid var(--_acc);outline-offset:2px}.wt-card:focus-visible{outline:none}
+.wt-launch{position:relative;cursor:pointer}
+.wt-launch.wt-float{position:fixed;right:16px;bottom:16px;z-index:900;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--_line);background:var(--_bg);color:var(--_fg);font:600 14px/1 var(--wt-font,inherit)}
+.wt-launch.wt-new::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--_acc)}
+.wt-menu{position:fixed;z-index:2147482000;width:270px;max-width:calc(100vw - 24px);padding:6px;background:var(--_bg);color:var(--_fg);border:1px solid var(--_line);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.35);font:400 14px/1.4 var(--wt-font,inherit)}
+.wt-menu .wt-item{display:flex;align-items:center;gap:9px;width:100%;min-height:40px;padding:8px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.wt-menu .wt-item:hover{background:var(--_line)}.wt-menu input{accent-color:var(--_acc);width:16px;height:16px;margin:0}
+@media (prefers-reduced-motion:reduce){.wt-spot::after,.wt-in>*{animation:none}}
+@media print{.wt-root,.wt-menu,.wt-launch{display:none!important}}
