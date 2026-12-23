@@ -96,11 +96,20 @@ app.post("/login", express.urlencoded({ extended: false }), wrap(async (req, res
   if (hits.length < 5) { hits.push(now); loginHits.set(key, hits); await auth.sendLoginLink(email, req.body.next, baseUrl(req)).catch((e) => console.error("[login]", e.message)); }
   res.send(views.login({ next: auth.safeNext(req.body.next), sent: true, email }));
 }));
+// The email link only shows a confirm button. Email security scanners open links
+// before people do; only the button's POST uses the one-time link.
+const linkGone = "That link has expired or was already used. Ask for a new one.";
 app.get("/auth/verify", wrap(async (req, res) => {
-  const r = await auth.verifyLoginToken(req.query.t);
-  if (!r) return res.status(400).send(views.login({ next: "/", sent: false, error: "That link has expired or was already used. Ask for a new one." }));
+  res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" });
+  if (!(await auth.checkLoginToken(req.query.t))) return res.status(400).send(views.login({ next: "/", sent: false, error: linkGone }));
+  res.send(views.confirmSignIn({ t: String(req.query.t) }));
+}));
+app.post("/auth/verify", express.urlencoded({ extended: false }), wrap(async (req, res) => {
+  res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  const r = await auth.verifyLoginToken(req.body.t);
+  if (!r) return res.status(400).send(views.login({ next: "/", sent: false, error: linkGone }));
   auth.setSessionCookie(res, r.session);
-  res.redirect(r.next || "/");
+  res.redirect(303, r.next || "/");
 }));
 app.post("/logout", wrap(async (req, res) => { await auth.logout(req); auth.clearSessionCookie(res); res.redirect("/login"); }));
 
