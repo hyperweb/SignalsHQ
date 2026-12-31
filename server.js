@@ -287,7 +287,7 @@ app.post(`${S}/sample`, needUser, needSpace, needWrite, wrap(async (req, res) =>
 
 // ---------- plan, lead balance, top-ups and upgrades ----------
 const deskIdOf = (req) => plans.deskOf(req.space) || (() => { throw Object.assign(new Error("Plans belong to desks"), { code: "invalid_argument" }); })();
-const catalog = () => ({ plans: plans.ORDER.map((k) => plans.PLANS[k]), topupPrice: plans.TOPUP_PRICE, topupBlocks: plans.TOPUP_BLOCKS, stripe: billing.enabled() });
+const catalog = () => ({ plans: plans.ORDER.map((k) => plans.PLANS[k]), pilots: plans.PILOTS.map((k) => plans.PLANS[k]), topupPrice: plans.TOPUP_PRICE, topupBlocks: plans.TOPUP_BLOCKS, stripe: billing.enabled() });
 app.get(`${S}/plan`, needUser, needSpace, wrap(async (req, res) => {
   try { res.json({ status: await plans.status(deskIdOf(req)), catalog: catalog() }); } catch (e) { sendErr(res, e); }
 }));

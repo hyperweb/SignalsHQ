@@ -1541,25 +1541,27 @@ const $$money=n=>"$"+Number(n||0).toLocaleString("en-CA",{maximumFractionDigits:
 async function papi(m,u,b){const r=await fetch(PBASE+u,{method:m,credentials:"same-origin",headers:b?{"content-type":"application/json"}:{},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.message||"Something went wrong"),{code:j.code});return j;}
 async function loadPlan(){try{const j=await papi("GET","/plan");plan=j.status;planCat=j.catalog;}catch(e){plan=null;}drawPlan();if($("planDlg").open)drawPlanDlg();}
 const pDate=d=>d?new Date(d+"T12:00:00").toLocaleDateString("en-CA",{month:"short",day:"numeric"}):"";
+const pEnds=()=>`${plan.term?(plan.ended?"ended":"ends"):"renews"} ${esc(pDate(plan.renews))}`;
 const pTime=x=>new Date(x).toLocaleString("en-CA",{timeZone:"America/Toronto",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
 function drawPlan(){
   const b=$("planBadge"), bn=$("planBanner");
   if(!plan){b.hidden=!TEAM||isClientView();b.innerHTML=TEAM&&!isClientView()?`<span class="muted">No plan on this desk, leads aren't metered</span><button class="btn sm" type="button" data-pd>Set a plan</button>`:"";bn.innerHTML="";b.querySelectorAll("[data-pd]").forEach(x=>x.onclick=()=>openPlanDlg());return;}
   const pct=plan.monthlyLeads?Math.min(100,Math.round(plan.left/plan.monthlyLeads*100)):0, cls=plan.out?"out":plan.low?"low":"";
   b.hidden=false;
-  b.innerHTML=`<span class="pname">${esc(plan.name)} plan</span><span class="left"><b>${plan.left}</b> of ${plan.monthlyLeads} leads left</span><span class="planbar ${cls}" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="muted">renews ${esc(pDate(plan.renews))}${plan.pendingName?` · moves to ${esc(plan.pendingName)} then`:""}</span>${canWrite?`<button class="btn sm ${plan.low||plan.out?"primary":""}" type="button" data-pd>Get more leads</button>`:""}<button class="btn sm ghost" type="button" data-ph>Lead history</button>`;
+  b.innerHTML=`<span class="pname">${esc(plan.name)}${plan.term?"":" plan"}</span><span class="left"><b>${plan.left}</b> of ${plan.monthlyLeads} leads left</span><span class="planbar ${cls}" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="muted">${pEnds()}${plan.pendingName?` · moves to ${esc(plan.pendingName)} then`:""}</span>${canWrite?`<button class="btn sm ${plan.low||plan.out?"primary":""}" type="button" data-pd>Get more leads</button>`:""}<button class="btn sm ghost" type="button" data-ph>Lead history</button>`;
   b.querySelector("[data-pd]")?.addEventListener("click",()=>openPlanDlg());
   b.querySelector("[data-ph]").onclick=()=>{planShowHist=true;openPlanDlg();};
   const nx=plan.next;
   bn.innerHTML=plan.billing?.status==="past_due"?`<div class="planbanner due"><span><b>Your last payment didn't go through.</b> Update your card to keep your leads coming.</span>${canWrite&&plan.billing.stripe?`<button class="btn sm primary" type="button" data-portal>Update card</button>`:""}</div>`
+    :plan.term&&(plan.ended||plan.out)?`<div class="planbanner out"><span><b>${plan.ended?`Your ${esc(plan.name)} ended ${esc(pDate(plan.renews))}.`:`You've used all the leads in your ${esc(plan.name)}.`}</b> Signals keep coming in. Pick a monthly plan to keep accepting them.</span>${canWrite?`<button class="btn sm primary" type="button" data-pd>See options</button>`:""}</div>`
     :plan.out?`<div class="planbanner out"><span><b>You're out of leads until ${esc(pDate(plan.renews))}.</b> Signals keep coming in. ${nx?`Move up to ${esc(nx.name)} for ${nx.leads} leads a month, or top up to accept more now.`:"Top up to accept more now."}</span>${canWrite?`<button class="btn sm primary" type="button" data-pd>${nx?"See options":"Top up"}</button>`:""}</div>`
-    :plan.low?`<div class="planbanner low"><span><b>You have ${plan.left} lead${plan.left===1?"":"s"} left this month.</b> ${nx?`${esc(nx.name)} gives you ${nx.leads} a month and costs less per lead than topping up.`:""}</span>${canWrite?`<button class="btn sm" type="button" data-pd>${nx?"Compare options":"Top up"}</button>`:""}</div>`:"";
+    :plan.low?`<div class="planbanner low"><span><b>You have ${plan.left} lead${plan.left===1?"":"s"} left ${plan.term?`in your ${esc(plan.name)}`:"this month"}.</b> ${nx?`${esc(nx.name)} gives you ${nx.leads} a month and costs less per lead than topping up.`:""}</span>${canWrite?`<button class="btn sm" type="button" data-pd>${nx?"Compare options":"Top up"}</button>`:""}</div>`:"";
   bn.querySelector("[data-pd]")?.addEventListener("click",()=>openPlanDlg());
   bn.querySelector("[data-portal]")?.addEventListener("click",planPortal);
 }
 function openPlanDlg(reason){planPend=null;drawPlanDlg(reason);const d=$("planDlg");if(!d.open)d.showModal();if(planShowHist)loadHist();}
 async function loadHist(){try{planHist=await papi("GET","/plan/history");}catch(e){planHist={ledger:[],purchases:[],err:e.message};}if($("planDlg").open)drawPlanDlg();}
-const KIND_TXT={allocation:"Monthly leads added",rollover:"Rolled over",expiry:"Expired",topup:"Top-up",upgrade:"Upgrade",accept:"Accepted",replacement:"Replacement",adjustment:"Adjustment"};
+const KIND_TXT={allocation:"Leads added",rollover:"Rolled over",expiry:"Expired",topup:"Top-up",upgrade:"Upgrade",accept:"Accepted",replacement:"Replacement",adjustment:"Adjustment"};
 function histHtml(){
   if(!planHist)return `<p class="pmsg">Loading…</p>`;
   if(!planHist.ledger.length)return `<p class="pmsg">Nothing yet.</p>`;
@@ -1579,17 +1581,18 @@ function drawPlanDlg(reason){
   const nx=plan.next, blocks=planCat?.topupBlocks||[5,10], tp=plan.topupPrice;
   const spent=plan.monthlyPrice+plan.topupSpendThisCycle, got=plan.monthlyLeads+plan.topupLeadsThisCycle;
   const nudge=nx&&(plan.topupsThisCycle>0||plan.toppedUpLastCycle)?`<p class="pcompare"><b>${plan.topupsThisCycle>0?`So far this month: ${$$money(spent)} for ${got} leads.`:"You topped up last month too."}</b> ${esc(nx.name)} is ${$$money(nx.price)} for ${nx.leads} leads, every month.</p>`:"";
-  const head=reason==="out"||plan.out?`You're out of leads this month`:`Get more leads`;
+  const head=plan.ended?`Your ${plan.name} has ended`:plan.term&&plan.out?`You've used all your pilot leads`:reason==="out"||plan.out?`You're out of leads this month`:`Get more leads`;
   const conf=planPend?`<div class="pconfirm"><span>${esc(planPend.label)}</span><span class="row" style="display:flex;gap:8px"><button class="btn primary" type="button" data-go>${planCat?.stripe?"Continue to payment":"Confirm"}</button><button class="btn" type="button" data-back>Back</button></span></div>`:"";
-  d.innerHTML=`<div class="pdh"><div><h2 id="pdTitle">${head}</h2><p class="sub">${esc(plan.name)} plan · ${plan.left} of ${plan.monthlyLeads} left · renews ${esc(pDate(plan.renews))}${plan.balance.rollover>0?` · ${plan.balance.rollover} rolled over`:""}${plan.balance.topup>0?` · ${plan.balance.topup} from top-ups`:""}</p></div><button class="btn sm ghost" type="button" data-x aria-label="Close">Close</button></div>
+  d.innerHTML=`<div class="pdh"><div><h2 id="pdTitle">${head}</h2><p class="sub">${esc(plan.name)}${plan.term?"":" plan"} · ${plan.left} of ${plan.monthlyLeads} left · ${pEnds()}${plan.balance.rollover>0?` · ${plan.balance.rollover} rolled over`:""}${plan.balance.topup>0?` · ${plan.balance.topup} from top-ups`:""}</p></div><button class="btn sm ghost" type="button" data-x aria-label="Close">Close</button></div>
   <div class="pdb">
    ${canWrite?`${conf}<div class="pcards">
     ${nx?`<div class="pcard rec"><h3>Upgrade to ${esc(nx.name)}<span class="rtag">Best value</span></h3><div class="big">${nx.leads} <small>leads a month</small></div>
       <p>${$$money(nx.price)} a month from your next renewal. Today you pay the difference, ${$$money(nx.upgradeCost)}, and get <b>${nx.extraLeadsNow} more leads right away</b>.</p>
       <button class="btn primary" type="button" data-up="${nx.id}">Upgrade to ${esc(nx.name)}</button></div>`
+     :plan.term?`<div class="pcard rec"><h3>Keep going after the pilot</h3><p>Choose a monthly plan before your pilot ends and your leads keep coming.</p><a class="btn primary" href="https://hyperweb.ca/carl" target="_blank" rel="noopener">Book a call</a></div>`
      :`<div class="pcard"><h3>Need more than ${plan.monthlyLeads} a month?</h3><p>Talk to us about a custom plan sized to your territory.</p><a class="btn" href="https://hyperweb.ca/carl" target="_blank" rel="noopener">Book a call</a></div>`}
-    <div class="pcard"><h3>Top up this month</h3><div class="big">${$$money(tp)} <small>a lead</small></div><p>Extra leads in blocks of ${blocks.join(" or ")}. They stay on your account until you use them.</p>
-      <div class="row">${blocks.map(n=>`<button class="btn" type="button" data-top="${n}">${n} leads, ${$$money(n*tp)}</button>`).join("")}</div></div>
+    ${plan.ended?"":`<div class="pcard"><h3>Top up ${plan.term?"your pilot":"this month"}</h3><div class="big">${$$money(tp)} <small>a lead</small></div><p>Extra leads in blocks of ${blocks.join(" or ")}. They stay on your account until you use them.</p>
+      <div class="row">${blocks.map(n=>`<button class="btn" type="button" data-top="${n}">${n} leads, ${$$money(n*tp)}</button>`).join("")}</div></div>`}
    </div>${nudge}
    ${nx?`<p class="pcompare">Topping up ${blocks[blocks.length-1]} leads costs ${$$money(blocks[blocks.length-1]*tp)} (${$$money(tp)} each). On ${esc(nx.name)} each lead works out to ${$$money(nx.price/nx.leads)}.</p>`:""}
    <div class="row" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
@@ -1603,7 +1606,7 @@ function drawPlanDlg(reason){
 }
 function staffHtml(){
   return `<div class="pstaff"><b>Signals HQ team</b>
-   <div class="row"><label>Plan<select id="psPlan"><option value="">Choose</option>${["starter","growth","scale"].map(k=>`<option value="${k}" ${plan?.plan===k?"selected":""}>${k[0].toUpperCase()+k.slice(1)}</option>`).join("")}<option value="custom" ${plan?.plan==="custom"?"selected":""}>Custom</option><option value="none">No plan (stop metering)</option></select></label>
+   <div class="row"><label>Plan<select id="psPlan"><option value="">Choose</option>${["starter","growth","scale"].map(k=>`<option value="${k}" ${plan?.plan===k?"selected":""}>${k[0].toUpperCase()+k.slice(1)}</option>`).join("")}${(planCat?.pilots||[]).map(p=>`<option value="${p.id}" ${plan?.plan===p.id?"selected":""}>${esc(p.label)} (${p.leads} leads, ${$$money(p.price)} once)</option>`).join("")}<option value="custom" ${plan?.plan==="custom"?"selected":""}>Custom</option><option value="none">No plan (stop metering)</option></select></label>
     <label>Custom leads<input id="psLeads" type="number" min="1" style="width:90px" value="${plan?.plan==="custom"?plan.monthlyLeads:""}"></label><label>Custom price<input id="psPrice" type="number" min="0" style="width:100px" value="${plan?.plan==="custom"?plan.monthlyPrice:""}"></label>
     ${plan?"":`<label>Starts<input id="psStart" type="date"></label>`}<button class="btn sm" type="button" data-ps>Save plan, no charge</button></div>
    ${!plan&&planCat?.stripe?`<div class="row"><label>Or send the client to card checkout, setup fee<select id="psSetup"><option value="full">Full $1,500</option><option value="pilot">Pilot $750</option><option value="none">Waived</option></select></label><span class="pmsg">Use the Start buttons above while signed in as staff.</span></div>`:""}

@@ -177,6 +177,8 @@ Each client desk can have a plan. A desk with no plan (Hyperweb's own desks) isn
 | Growth | 25 | $2,000 |
 | Scale | 50 | $3,500 |
 
+**90-day pilots:** 30 leads over 90 days, paid once with setup included: **2026** at $3,500, **2027** at $5,000. Clients just see "90-day pilot". The Signals HQ team sets it from the desk (clients can't pick it). It never renews: at day 90 unused leads expire and nothing more can be accepted until the team sets a monthly plan. Converting early starts the new plan that day and carries the leftover leads for one month.
+
 - **Accepting a signal uses one lead** (`leads/<signalId>` being created, from the desk, the API or the runner). A signal is only ever charged once. With no leads left the accept is refused (`out_of_leads`, HTTP 402) and the desk offers an upgrade or a top-up.
 - **Draw order:** rolled-over leads, then this month's plan leads, then top-ups. Unused plan leads roll over for one month; top-up leads stay until used.
 - **Top-ups:** $125 a lead in blocks of 5 or 10, always dearer than any plan's own rate, so the desk pushes the upgrade.
