@@ -333,6 +333,7 @@ body.client [data-hx],body.client [data-team]{display:none!important}
 .pstaff{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
 .pstaff .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.pstaff label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .pstaff input,.pstaff select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit;min-width:0}
+select.rate{border:1px solid currentColor!important;font-family:inherit;cursor:pointer}select.rate.t-Promote{background-color:var(--good-soft)!important;color:var(--good)!important}select.rate.t-Review{background-color:var(--warn-soft)!important;color:var(--warn)!important}select.rate.t-Dismiss{background-color:var(--sunk)!important;color:var(--muted)!important}select.rate option{background:var(--surface);color:var(--fg)}
 .pmsg{font-size:13px;color:var(--muted);margin:0}.pmsg.err{color:var(--bad)}
 </style>
 
@@ -369,6 +370,7 @@ body.client [data-hx],body.client [data-team]{display:none!important}
 <aside class="drawer" id="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="dTitle"></aside>
 <div class="stage" id="stage" hidden role="dialog" aria-modal="true" aria-label="Client view"></div>
 <dialog class="plandlg" id="planDlg" aria-labelledby="pdTitle"></dialog>
+<dialog class="plandlg" id="addDlg" aria-labelledby="adTitle"></dialog>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -477,7 +479,7 @@ function audChips(count){
 function wireAudChips(m){m.querySelectorAll("[data-af]").forEach(b=>b.onclick=()=>{audF=b.dataset.af;remember();drawHead();draw();});}
 const ts=x=>{const t=Date.parse(x||"");return isNaN(t)?0:t;};
 function lastRun(audId){return runs.filter(r=>(r.by||"").includes("sweep")&&(r.audienceId||"")===audId&&(r.sources||[]).length!==0).sort((a,b)=>ts(b.at)-ts(a.at))[0];}
-function isNewSig(s){const r=lastRun(s.audienceId||"");if(!r)return false;const f=ts(s.foundAt),a=ts(r.at);return f&&f>=a-4*36e5&&f<=a+36e5;}
+function isNewSig(s){if(s.addedBy)return false;const r=lastRun(s.audienceId||"");if(!r)return false;const f=ts(s.foundAt),a=ts(r.at);return f&&f>=a-4*36e5&&f<=a+36e5;}
 const dTime=x=>{const d=new Date(x);return isNaN(d)?"":d.toLocaleString("en-CA",{timeZone:"America/Toronto",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});};
 function lastSweepLine(){
   const ids=audF?[audF]:liveAuds().map(a=>a._id);
@@ -520,12 +522,14 @@ function drawInbox(){
   <p>Accept the good ones to turn them into leads. Dismiss the rest with a reason. Every accept and dismiss teaches the next sweep what you want.</p></div>
   ${audChips(id=>sigs.filter(x=>(!id||x.audienceId===id)&&(x.status||"New")==="New"&&x.triage!=="Dismiss").length)}
   ${lastSweepLine()}
+  ${canAddCo()?`<div class="ctl"><button class="btn" type="button" id="coAdd">Add a company</button><span class="toast">For one you found yourself. Sweeps won't add it again.</span></div>`:""}
   <div class="fbar"><div class="strip">${["New","Fresh","Accepted","Dismissed","All"].map(s=>`<button class="chip" type="button" data-sf="${s}" aria-pressed="${sigF===s}">${s==="Fresh"?"From the last sweep":s} <b>${s==="All"?base.length:s==="Fresh"?base.filter(x=>isNewSig(x)&&(x.status||"New")==="New").length:cnt(s)}</b></button>`).join("")}</div>
   <label class="meta">Sort <select class="sel" id="sigSort">${[["best","Best fit first"],["found","Newest found"],["date","Newest signal date"],["aud","By audience"]].map(([k,l])=>`<option value="${k}" ${sigSort===k?"selected":""}>${l}</option>`).join("")}</select></label></div>
   ${list.length?`<div class="grid">${list.map(sigCard).join("")}</div>`:`<div class="empty"><h2>${base.length?"Nothing in this view":"No signals yet"}</h2><p>${base.length?"Try another filter.":Object.keys(auds).length?"The first sweep fills this inbox. Use Run a sweep now, or wait for "+esc(ws.sweepDay||"Monday")+" morning.":"Set up an audience first, then run a sweep."}</p></div>`}`;
   wireAudChips(m); wireMoments(m); $("sigSort").onchange=e=>{sigSort=e.target.value;drawInbox();};
   m.querySelectorAll("[data-sf]").forEach(b=>b.onclick=()=>{sigF=b.dataset.sf;drawInbox();});
   m.querySelectorAll("article[data-sid]").forEach(wireSig);
+  if($("coAdd"))$("coAdd").onclick=openAddCo;
   const ga=$("gDisAll"); if(ga)ga.onclick=async()=>{ga.disabled=true;const gt=$("gT");let n=0;
     for(const s of flagged){try{await db.collection("signals").doc(s._id).update({status:"Dismissed",dismissReason:guardFlag(s).reason,decidedAt:nowIso(),decidedBy:"Desk"});n++;}catch(e){gt.textContent=saveErr(e);break;}}
     if(n)banner(`Dismissed ${n} signal${n===1?"":"s"}. The next sweep learns from it.`,"ok");};
@@ -534,15 +538,15 @@ function sigCard(s){
   const st=s.status||"New", a=auds[s.audienceId], sc=qScore(s.prelim,a,s.climateAdj), p=s.prelim||{}, gf=st==="New"?guardFlag(s):null;
   return `<article class="card ${st!=="New"?"dim":""}" data-tour="signal" data-sid="${esc(s._id)}"${gf?' style="border-color:var(--bad)"':""}>
     ${gf?`<p class="err ctl" style="justify-content:space-between"><span><b>Don't prospect.</b> ${esc(gf.why)}</span><button class="btn sm" type="button" data-gdis ${canWrite?"":"disabled"}>Dismiss: ${esc(gf.reason)}</button></p>`:""}
-    <header><div><h3>${esc(s.company)}</h3><span class="dom">${safeUrl("https://"+cleanDomain(s.domain))&&s.domain?`<a href="https://${esc(cleanDomain(s.domain))}" target="_blank" rel="noopener">${esc(cleanDomain(s.domain))}</a> · `:""}${esc([s.city,s.industry].filter(Boolean).join(" · "))}</span></div>
-    <div class="ctl" style="flex-wrap:nowrap"><span class="pill t-${esc(s.triage||"Review")}">${esc(s.triage||"Review")}</span>${sc!=null?`<span class="score" title="Fit score from need, ability to pay and timing">${meter(sc)}${sc}</span>`:""}</div></header>
+    <header><div><h3>${esc(s.company)}</h3><span class="dom">${safeUrl("https://"+cleanDomain(s.domain))&&s.domain?`<a href="https://${esc(cleanDomain(s.domain))}" target="_blank" rel="noopener">${esc(cleanDomain(s.domain))}</a>${s.city||s.industry?" · ":""}`:""}${esc([s.city,s.industry].filter(Boolean).join(" · "))}</span></div>
+    <div class="ctl" style="flex-wrap:nowrap">${canAddCo()&&st==="New"?`<select class="pill rate t-${esc(s.triage||"Review")}" data-rate aria-label="Rating for ${esc(s.company)}" title="Change the rating">${RATINGS.map(r=>`<option ${r===(s.triage||"Review")?"selected":""}>${r}</option>`).join("")}</select>`:`<span class="pill t-${esc(s.triage||"Review")}">${esc(s.triage||"Review")}</span>`}${sc!=null?`<span class="score" title="Fit score from need, ability to pay and timing">${meter(sc)}${sc}</span>`:""}</div></header>
     <div class="sigline"><span class="stype">${esc(s.type||"Signal")}</span><span>${esc(s.detail||"")}</span><small>${esc(dShort(s.date))}${s.source?" · "+(safeUrl(s.url)?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.source)}</a>`:esc(s.source)):""}</small></div>
     ${isCB(s)?`<div class="ctl"><span class="cbtag" title="Found through Crunchbase. Shown as derived insight, not a copied record.">Crunchbase</span>${a?.crunchbase?.growthHighOnly!==false&&growthHigh(s.growth)?`<span class="pill p-good" title="${esc(s.growth.label||"")}">Higher-confidence growth outlook</span>`:""}</div>`:""}
     ${[s.size&&"Staff "+s.size,s.founded&&"Since "+s.founded,s.revenue&&"Revenue "+s.revenue].filter(Boolean).length?`<p class="firmo">${esc([s.size&&"Staff "+s.size,s.founded&&"Since "+s.founded,s.revenue&&"Revenue "+s.revenue].filter(Boolean).join(" · "))}</p>`:""}
     ${s.triageNote?`<p class="why ${s.triage==="Dismiss"?"dis":""}">${esc(s.triageNote)}</p>`:""}
     ${p.need!=null?`<div class="qrow">${qm("Need",p.need)}${qm("Can pay",p.ability)}${qm("Timing",p.timing)}<span class="pill p-info">${esc(qTier(p))}</span></div>`:""}
     ${(s.teasers||[]).length||s.insight?`<details class="more"><summary>Conversation starters</summary><div class="teasers">${s.insight?`<div class="tz"><span class="k">Give first</span>${esc(s.insight)}</div>`:""}${(s.teasers||[]).map(t=>`<div class="tz"><span class="k">${esc(KIND[t.kind]||t.kind)}</span>${esc(t.hook)}<small>${t.source?(safeUrl(t.url)?`<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.source)}</a>`:esc(t.source)):""}</small></div>`).join("")}</div></details>`:""}
-    <div class="ctl">${s.sourceName?`<span class="srctag" title="Signal source${s.sourceCode?" · "+esc(s.sourceCode):""}">${esc(s.sourceName)}</span>`:""}${s.project?'<span class="srctag" title="A site or application. Work out who the buyer is before reaching out.">Project</span>':""}${!isClientView()&&s.hqOnly?'<span class="heldtag" title="This source is being tested. Only the Signals HQ team sees it until it goes live.">Team only, testing</span>':""}${multiAud()?audTag(s.audienceId):""}${isNewSig(s)?'<span class="newtag">From the last sweep</span>':""}${s.foundAt?`<span class="firmo">Found ${esc(dShort(s.foundAt))}</span>`:""}</div>
+    <div class="ctl">${s.sourceName?`<span class="srctag" title="Signal source${s.sourceCode?" · "+esc(s.sourceCode):""}">${esc(s.sourceName)}</span>`:""}${s.project?'<span class="srctag" title="A site or application. Work out who the buyer is before reaching out.">Project</span>':""}${!isClientView()&&s.hqOnly?'<span class="heldtag" title="This source is being tested. Only the Signals HQ team sees it until it goes live.">Team only, testing</span>':""}${multiAud()?audTag(s.audienceId):""}${isNewSig(s)?'<span class="newtag">From the last sweep</span>':""}${s.addedBy?`<span class="srctag">Added by ${isClientView()?"hand":esc(s.addedBy)}</span>`:""}${s.foundAt?`<span class="firmo">${s.addedBy?"Added":"Found"} ${esc(dShort(s.foundAt))}</span>`:""}</div>
     ${st!=="Dismissed"?`<div class="ctl">${teasePicks().some(x=>x._id===s._id)?'<span class="tpill">In the tease</span>':""}<button class="pin" type="button" data-pin="show" aria-pressed="${s.teasePin===true}" ${canWrite?"":"disabled"}>Show in tease</button><button class="pin hide" type="button" data-pin="hide" aria-pressed="${s.teasePin===false}" ${canWrite?"":"disabled"}>Hide from tease</button></div>`:""}
     <div class="acts" data-tour="${st==="New"?"decide":"decided"}">${st==="New"?`<button class="btn primary sm" type="button" data-acc ${canWrite?"":"disabled"}>Accept as lead</button><label class="toast"><input type="checkbox" data-enrich ${ws.enrichOnAccept?"checked":""}> Find contacts</label><select class="sel" data-dr aria-label="Reason to dismiss">${DISMISS.map(r=>`<option ${r===(gf?.reason||s.suggestedReason)?"selected":""}>${r}</option>`).join("")}</select><button class="btn sm" type="button" data-dis ${canWrite?"":"disabled"}>Dismiss</button>`
       :st==="Accepted"?`<span class="toast">Accepted ${esc(dShort(s.decidedAt))}${s.decidedBy&&s.decidedBy!=="Desk"?" by "+esc(s.decidedBy):""}</span><button class="btn sm" type="button" data-open>Open lead</button>`
@@ -558,10 +562,79 @@ function wireSig(art){
   const gd=art.querySelector("[data-gdis]");
   if(gd)gd.onclick=async()=>{gd.disabled=true;try{await db.collection("signals").doc(s._id).update({status:"Dismissed",dismissReason:guardFlag(s)?.reason||"Other",decidedAt:nowIso(),decidedBy:"Desk"});}catch(e){gd.disabled=false;t.textContent=saveErr(e);}};
   const res=art.querySelector("[data-res]");
-  if(res)res.onclick=async()=>{try{await db.collection("signals").doc(s._id).update({status:"New",decidedAt:"",dismissReason:""});}catch(e){t.textContent=saveErr(e);}};
+  if(res)res.onclick=async()=>{try{await restoreSig(s);}catch(e){t.textContent=saveErr(e);}};
+  const rate=art.querySelector("[data-rate]");
+  if(rate)rate.onchange=async()=>{rate.disabled=true;try{await db.collection("signals").doc(s._id).update({triage:rate.value,triagedBy:myName(),triagedAt:nowIso()});}catch(e){rate.disabled=false;rate.value=s.triage||"Review";t.textContent=saveErr(e);}};
   const op=art.querySelector("[data-open]"); if(op)op.onclick=()=>openLead(s.leadId||s._id);
   art.querySelectorAll("[data-pin]").forEach(b=>b.onclick=async()=>{const want=b.dataset.pin==="show";const v=s.teasePin===want?null:want;
     try{await db.collection("signals").doc(s._id).update({teasePin:v});}catch(e){t.textContent=saveErr(e);}});
+}
+/* ---------- add a company by hand, and change a rating (Signals HQ team only) ---------- */
+const RATINGS=["Promote","Review","Dismiss"];
+const canAddCo=()=>TEAM&&!asClient&&canWrite;
+const myName=()=>window.__SHQ?.user?.name||window.__SHQ?.user?.email||"Desk";
+// Alerts and counts skip anything rated Dismiss, so a restored signal goes back to Review
+const restoreSig=s=>db.collection("signals").doc(s._id).update({status:"New",decidedAt:"",dismissReason:"",...(s.triage==="Dismiss"?{triage:"Review",triagedBy:myName(),triagedAt:nowIso()}:{})});
+const coDomain=v=>cleanDomain(String(v||"").trim()).replace(/[?#:].*$/,"").replace(/\.$/,"");
+function findCo(domain,company){
+  const n=normName(company);
+  return sigs.find(s=>domain&&coDomain(s.domain)===domain)||sigs.find(s=>n&&normName(s.company)===n)||null;}
+function openAddCo(){
+  const list=Object.values(auds).filter(a=>!a.removed), pick=audF||(list.length===1?list[0]._id:""), d=$("addDlg");
+  const types=[...new Set([...list.flatMap(a=>(a.signalTypes||[]).filter(x=>x.on!==false).map(x=>x.type)),...SIGNAL_LIB.map(x=>x[0])])].filter(Boolean);
+  d.innerHTML=`<div class="pdh"><div><h2 id="adTitle">Add a company</h2><p class="sub">It joins this desk's signals straight away, and the client can see it.</p></div><button class="btn sm" type="button" data-x>Close</button></div>
+  <form class="pdb" id="adForm" novalidate><div class="f">
+   <label>Company<input id="ad_company" maxlength="140" autocomplete="off"></label>
+   <label>Web address<input id="ad_domain" placeholder="example.ca" autocomplete="off" inputmode="url"></label>
+   <label>City<input id="ad_city" maxlength="80" placeholder="Toronto, ON"></label>
+   <label>Industry<input id="ad_industry" maxlength="80"></label>
+   <label>Audience<select id="ad_aud">${pick?"":`<option value="">${list.length?"Choose one":"No audiences yet"}</option>`}${list.map(a=>`<option value="${esc(a._id)}" ${a._id===pick?"selected":""}>${esc(a.name)}</option>`).join("")}</select></label>
+   <label>Rating<select id="ad_triage">${RATINGS.slice(0,2).map(r=>`<option ${r==="Review"?"selected":""}>${r}</option>`).join("")}</select></label>
+   <label>Signal type<input id="ad_type" list="ad_types" maxlength="80" placeholder="Leadership change"><datalist id="ad_types">${types.map(t=>`<option value="${esc(t)}"></option>`).join("")}</datalist></label>
+   <label>Date it happened<input id="ad_date" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label>
+   <label class="full">What happened<textarea id="ad_detail" maxlength="1200" style="min-height:64px"></textarea></label>
+   <label>Source name <small>optional</small><input id="ad_source" maxlength="120" placeholder="Company news release"></label>
+   <label>Source link <small>optional</small><input id="ad_url" type="url" placeholder="https://"></label>
+   <label class="full">Why it fits <small>optional, shown to the client</small><textarea id="ad_note" maxlength="600" style="min-height:64px"></textarea></label>
+  </div><div id="adMsg" role="alert"></div>
+  <div class="ctl"><button class="btn primary" type="submit" id="adGo">Add company</button></div></form>`;
+  d.querySelector("[data-x]").onclick=()=>d.close();
+  let okName="";
+  const msg=(h,bad)=>{$("adMsg").innerHTML=h?`<div class="${bad?"err":"note"} ctl">${h}</div>`:"";};
+  const stop=(id,text)=>{msg(esc(text),true);$(id).focus();};
+  $("adForm").onsubmit=async e=>{
+    e.preventDefault(); msg("");
+    const v=k=>$("ad_"+k).value.trim(), company=v("company"), domain=coDomain(v("domain")), url=v("url");
+    if(!company)return stop("ad_company","Add the company name.");
+    if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain))return stop("ad_domain","Add the company's web address, such as example.ca. Sweeps use it to avoid adding the company twice.");
+    if(list.length&&!v("aud"))return stop("ad_aud","Choose an audience.");
+    if(!v("type"))return stop("ad_type","Add a signal type.");
+    if(!v("date"))return stop("ad_date","Add the date it happened.");
+    if(!v("detail"))return stop("ad_detail","Say what happened.");
+    if(url&&!safeUrl(url))return stop("ad_url","Use a source link that starts with https://");
+    const dup=findCo(domain,company), same=dup&&coDomain(dup.domain)===domain;
+    if(dup&&(same||okName!==dup._id+domain)){
+      const st=dup.status||"New", shut=st==="Dismissed";
+      msg(`<span><b>${esc(dup.company)} is already on this desk.</b> ${same?"Same web address":`Same name${dup.domain?", with the web address "+esc(coDomain(dup.domain)):", with no web address"}`}. It's ${esc(shut?"dismissed"+(dup.dismissReason?": "+dup.dismissReason:""):st==="Accepted"?"already a lead":"waiting under New, rated "+(dup.triage||"Review"))}.</span><button class="btn sm" type="button" data-show>${shut?"Reopen it":"Show it"}</button>${same?"":`<button class="btn sm" type="button" data-any>Different company, add it</button>`}`);
+      $("adMsg").querySelector("[data-show]").onclick=async()=>{
+        try{if(shut)await restoreSig(dup);}catch(x){return msg(esc(saveErr(x)),true);}
+        d.close(); showSig(dup._id,shut?"New":st);};
+      const any=$("adMsg").querySelector("[data-any]"); if(any)any.onclick=()=>{okName=dup._id+domain;$("adForm").requestSubmit();};
+      return;}
+    const go=$("adGo"); go.disabled=true; go.textContent="Adding…";
+    const id="m"+Date.now()+Math.random().toString(36).slice(2,6), at=nowIso();
+    try{await db.collection("signals").doc(id).set({company,domain,city:v("city"),industry:v("industry"),audienceId:v("aud"),type:v("type"),detail:v("detail"),date:v("date"),
+      source:v("source")||(url?coDomain(url):""),url,triage:v("triage"),triageNote:v("note"),status:"New",via:"Added by hand",addedBy:myName(),foundAt:at});
+      d.close(); showSig(id,"New");}
+    catch(x){go.disabled=false;go.textContent="Add company";msg(esc(saveErr(x)),true);}
+  };
+  d.showModal(); $("ad_company").focus();
+}
+// Show one signal, whatever filters were on, once the live list has it
+function showSig(id,st){
+  sigF=st; audF=""; drawHead(); drawInbox();
+  let n=0; (function look(){const el=document.querySelector(`article[data-sid="${id}"]`);
+    if(el){el.scrollIntoView({block:"center"});return;} if(n++<20)setTimeout(look,150);})();
 }
 async function acceptSignal(s,enrich){
   const id=s._id;
