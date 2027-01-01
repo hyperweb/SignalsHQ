@@ -116,6 +116,10 @@ python3 /tmp/shq.py push-items facilities-hires @items.json --desk <desk id>
 | `GET /api/runner/sources/due` | Runner sources that are due, with each desk's territory and parameters |
 | `POST /api/runner/sources/:id/items` `{desk?, items, note?}` | Pool, screen and route items |
 
+## Adding a company by hand
+
+The Signals HQ team can use **Add a company** on a desk's Signals tab for one they found themselves. It saves to the desk's `signals` collection with `addedBy` and `via: "Added by hand"`, and the client sees it straight away. A web address already on the desk is blocked, with a button to show or reopen the signal that's there. The team can also change a New signal's rating on its card. Restoring a dismissed signal rated Dismiss moves it to Review, because lead alerts only include Promote and Review. Both controls are hidden from clients and in client view.
+
 ## Year in Review
 
 **Year in Review** in the top bar (Signals HQ team only) builds a tap-through, phone-first story of a desk's year: signals found, leads identified, the radar of every contact, top reasons for dismissing, sources, towns, signal types, where leads are now, month by month, and three recommendations for next year. **All desks** builds the same story across every desk, with a desk-by-desk slide, for the team and partners.
