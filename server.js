@@ -235,13 +235,20 @@ app.post("/y/:id/seen", express.urlencoded({ extended: false }), wrap(async (req
 const S = "/api/s/:space";
 // Items a signal source is still testing (hqOnly) are for the Signals HQ team only: clients never receive them.
 const hidden = (req, data) => !req.acc.team && data && data.hqOnly === true;
+// Whole collections only the Signals HQ team can read or write. cbLookups holds Crunchbase records
+// (licence: raw Crunchbase data never goes to partners or clients, only insight we write from it).
+const TEAM_COLLS = new Set(["cbLookups"]);
+const collOf = (path) => String(path || "").split("/").filter(Boolean)[0] || "";
+const teamColl = (req, collOrPath) => !req.acc.team && TEAM_COLLS.has(collOf(collOrPath));
 const guardHidden = wrap(async (req, res, next) => {
   if (req.acc.team) return next();
   const p = req.body?.path || req.query.path;
+  if (teamColl(req, p)) return sendErr(res, { code: "not_granted", message: "Signals HQ team only" });
   try { const d = await store.getDoc(req.space, p); if (d.exists && hidden(req, d.data)) return sendErr(res, { code: "not_found", message: "Not found" }); } catch (e) { return sendErr(res, e); }
   next();
 });
 app.get(`${S}/doc`, needUser, needSpace, wrap(async (req, res) => {
+  if (teamColl(req, req.query.path)) return res.json({ exists: false, data: null });
   try { const d = await store.getDoc(req.space, req.query.path); const h = hidden(req, d.data); res.json({ exists: d.exists && !h, data: h ? null : d.data || null }); } catch (e) { sendErr(res, e); }
 }));
 app.put(`${S}/doc`, needUser, needSpace, needWrite, guardHidden, wrap(async (req, res) => {
@@ -254,12 +261,14 @@ app.delete(`${S}/doc`, needUser, needSpace, needWrite, guardHidden, wrap(async (
   try { await store.deleteDoc(req.space, req.query.path); res.json({ ok: true }); } catch (e) { sendErr(res, e); }
 }));
 app.post(`${S}/add`, needUser, needSpace, needWrite, wrap(async (req, res) => {
+  if (teamColl(req, req.body?.coll)) return sendErr(res, { code: "not_granted", message: "Signals HQ team only" });
   try { if (String(req.body.coll) === "leads" && plans.deskOf(req.space)) await plans.accept(plans.deskOf(req.space), { company: String(req.body.data?.company || ""), user: actorOf(req.user) });
     res.json({ id: await store.addDoc(req.space, req.body.coll, req.body.data, req.user.id) }); } catch (e) { sendErr(res, e); }
 }));
 app.post(`${S}/query`, needUser, needSpace, wrap(async (req, res) => {
   try {
     const q = req.body || {};
+    if (teamColl(req, q.coll)) return res.json({ docs: [] });
     const rows = await store.query(req.space, q.coll, { where: q.where, orderBy: q.orderBy, limit: q.limit });
     res.json({ docs: rows.filter((r) => !hidden(req, r.data)).map((r) => ({ id: r.id, data: r.data })) });
   } catch (e) { sendErr(res, e); }

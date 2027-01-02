@@ -10,7 +10,7 @@ The HQ and desk pages are the same pages that ran as Claude artifacts. A small r
 | `user` (who's viewing, can they edit) | Email-link sign-in, roles in the `users` table |
 | `sample` (asks Claude) | Anthropic API |
 | `mcp` Firecrawl | Firecrawl API |
-| `mcp` Crunchbase | Crunchbase API v4 (staff only) |
+| `mcp` Crunchbase | Crunchbase API v4 (staff only). Includes the on-demand **Look up on Crunchbase** button on signal cards and leads, saved to `cbLookups`, a collection the server never shows partners or clients |
 | `mcp` Mail | Signals HQ's own email through Resend (staff only): onboarding questions, replies, forwarded client emails. No personal mailbox |
 | `mcp` Claude Code Remote | Not wired. Runner requests wait for its next pass |
 

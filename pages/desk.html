@@ -154,6 +154,9 @@ form.f,.f{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .bars b{font:500 10px var(--f-mono)}
 .blabs{display:flex;gap:3px}.blabs span{flex:1;text-align:center;font-size:10px;color:var(--muted);min-width:0;overflow:hidden;white-space:nowrap}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--muted)}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cbl{border:1px dashed var(--line,#c9d2e3);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.cbl summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cbl .cbf{margin:0;color:var(--muted,#5b6475)}.cbl ul{margin:0;padding-left:18px}.cbl .cand{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .cbtag{font:600 10px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;background:#0a3d91;color:#fff;border-radius:4px;padding:2px 6px;white-space:nowrap;align-self:start}
 :root[data-theme="dark"] .cbtag{background:#7aa2ff;color:#0b1220}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cbtag{background:#7aa2ff;color:#0b1220}}
@@ -542,6 +545,7 @@ function sigCard(s){
     <div class="ctl" style="flex-wrap:nowrap">${canAddCo()&&st==="New"?`<select class="pill rate t-${esc(s.triage||"Review")}" data-rate aria-label="Rating for ${esc(s.company)}" title="Change the rating">${RATINGS.map(r=>`<option ${r===(s.triage||"Review")?"selected":""}>${r}</option>`).join("")}</select>`:`<span class="pill t-${esc(s.triage||"Review")}">${esc(s.triage||"Review")}</span>`}${sc!=null?`<span class="score" title="Fit score from need, ability to pay and timing">${meter(sc)}${sc}</span>`:""}</div></header>
     <div class="sigline"><span class="stype">${esc(s.type||"Signal")}</span><span>${esc(s.detail||"")}</span><small>${esc(dShort(s.date))}${s.source?" · "+(safeUrl(s.url)?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.source)}</a>`:esc(s.source)):""}</small></div>
     ${isCB(s)?`<div class="ctl"><span class="cbtag" title="Found through Crunchbase. Shown as derived insight, not a copied record.">Crunchbase</span>${a?.crunchbase?.growthHighOnly!==false&&growthHigh(s.growth)?`<span class="pill p-good" title="${esc(s.growth.label||"")}">Higher-confidence growth outlook</span>`:""}</div>`:""}
+    ${showCB()?cbBlock(s._id):""}
     ${[s.size&&"Staff "+s.size,s.founded&&"Since "+s.founded,s.revenue&&"Revenue "+s.revenue].filter(Boolean).length?`<p class="firmo">${esc([s.size&&"Staff "+s.size,s.founded&&"Since "+s.founded,s.revenue&&"Revenue "+s.revenue].filter(Boolean).join(" · "))}</p>`:""}
     ${s.triageNote?`<p class="why ${s.triage==="Dismiss"?"dis":""}">${esc(s.triageNote)}</p>`:""}
     ${p.need!=null?`<div class="qrow">${qm("Need",p.need)}${qm("Can pay",p.ability)}${qm("Timing",p.timing)}<span class="pill p-info">${esc(qTier(p))}</span></div>`:""}
@@ -566,9 +570,50 @@ function wireSig(art){
   const rate=art.querySelector("[data-rate]");
   if(rate)rate.onchange=async()=>{rate.disabled=true;try{await db.collection("signals").doc(s._id).update({triage:rate.value,triagedBy:myName(),triagedAt:nowIso()});}catch(e){rate.disabled=false;rate.value=s.triage||"Review";t.textContent=saveErr(e);}};
   const op=art.querySelector("[data-open]"); if(op)op.onclick=()=>openLead(s.leadId||s._id);
+  cbWire(art,s._id,s.company,s.domain);
   art.querySelectorAll("[data-pin]").forEach(b=>b.onclick=async()=>{const want=b.dataset.pin==="show";const v=s.teasePin===want?null:want;
     try{await db.collection("signals").doc(s._id).update({teasePin:v});}catch(e){t.textContent=saveErr(e);}});
 }
+/* ---------- on-demand Crunchbase lookup (Signals HQ team only) ----------
+   Crunchbase records live in cbLookups, a collection the server keeps from partners and clients (licence:
+   they get insight we write, never the record). Lookups use Signals HQ's Crunchbase API key, not data tokens. */
+let cbl={}, cbBusy={};
+const showCB=()=>TEAM&&!asClient;
+const cbKeyOf=l=>l.signalId||l._id;
+function cbBlock(id,open){
+  const c=cbl[id], busy=cbBusy[id];
+  const btn=(label,extra="")=>`<button class="btn sm" type="button" data-cbgo ${extra} ${canWrite&&!busy?"":"disabled"}>${busy?"Looking up…":label}</button>`;
+  const cands=list=>(list||[]).length?`<div><b>Possible matches</b>${list.map(k=>`<div class="cand"><span>${esc(k.name)}${k.hq?" · "+esc(k.hq):""}${k.website?` · <a href="${esc(safeUrl(k.website)?k.website:"#")}" target="_blank" rel="noopener">${esc(cleanDomain(k.website))}</a>`:""}</span><button class="btn sm" type="button" data-cbpick="${esc(k.permalink)}" ${canWrite&&!busy?"":"disabled"}>This is the one</button></div>`).join("")}</div>`:"";
+  const head=`<span class="cbtag">Crunchbase</span><span class="heldtag" title="Crunchbase records are for the Signals HQ team. Clients only see what we write from them.">Team only</span>`;
+  if(!c)return `<div class="cbl" data-cbl><div class="ctl" style="justify-content:space-between">${head}${btn("Look up on Crunchbase")}</div><span class="toast" data-cbt></span></div>`;
+  if(!c.found)return `<div class="cbl" data-cbl><div class="ctl" style="justify-content:space-between">${head}${btn("Try again")}</div><p class="cbf">${esc(c.note||"Not found on Crunchbase.")} Checked ${esc(dShort(c.checkedAt))}.</p>${cands(c.candidates)}<span class="toast" data-cbt></span></div>`;
+  const facts=[c.employees&&"Staff "+c.employees,c.founded&&"Founded "+c.founded,c.hq,c.revenue&&"Revenue "+c.revenue].filter(Boolean).join(" · ");
+  const f=c.funding;
+  return `<details class="cbl" data-cbl ${open?"open":""}><summary>${head}<b>${esc(c.name)}</b><span class="muted">${esc(facts)}</span></summary>
+    ${c.description?`<p class="cbf">${esc(c.description)}</p>`:""}
+    ${(c.industries||[]).length?`<p class="cbf">Industries: ${esc(c.industries.join(", "))}</p>`:""}
+    ${f?`<p class="cbf">Raised $${esc(Number(f.totalUsd).toLocaleString("en-CA"))} US in total${f.lastType?", last round "+esc(String(f.lastType).replace(/_/g," "))+(f.lastAt?" on "+esc(dShort(f.lastAt)):""):""}.</p>`:""}
+    ${(c.press||[]).length?`<div><b>In the news</b><ul>${c.press.map(n=>`<li>${safeUrl(n.url)?`<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title)}${n.publisher||n.date?` <small class="muted">${esc([n.publisher,dShort(n.date)].filter(Boolean).join(", "))}</small>`:""}</li>`).join("")}</ul></div>`:""}
+    <div class="ctl" style="justify-content:space-between"><small class="muted">${c.matchedBy==="picked"?"Picked by "+esc(c.by||"the team"):"Matched on web address"} · checked ${esc(dShort(c.checkedAt))}${c.by&&c.matchedBy!=="picked"?" by "+esc(c.by):""} · <a href="${esc(safeUrl(c.url)?c.url:"#")}" target="_blank" rel="noopener">Open in Crunchbase</a></small>${btn("Refresh")}</div>
+    <p class="cbf"><small>Don't paste this into client-facing notes. Write the insight in your own words.</small></p>
+    <span class="toast" data-cbt></span></details>`;
+}
+function cbWire(root,id,company,domain){
+  const box=root.querySelector("[data-cbl]"); if(!box)return;
+  const t=box.querySelector("[data-cbt]");
+  const run=async permalink=>{
+    if(cbBusy[id])return; cbBusy[id]=true; box.querySelectorAll("button").forEach(b=>b.disabled=true); if(t)t.textContent="Looking up…";
+    try{const mcp=await getMcp(); if(!mcp)throw {code:"server_not_connected",message:"Crunchbase isn't available in this view."};
+      const r=await mcp.callTool("Crunchbase","cb_lookup_company",{name:company||"",domain:cleanDomain(domain||""),permalink:permalink||""},{cache:false});
+      delete cbBusy[id];
+      await db.collection("cbLookups").doc(id).set({...(r?.payload||r||{}),company:company||"",domain:cleanDomain(domain||""),checkedAt:nowIso(),by:myName()});
+    }catch(e){delete cbBusy[id];box.querySelectorAll("button").forEach(b=>b.disabled=!canWrite);
+      if(t)t.textContent=e?.code==="server_not_connected"?"Crunchbase isn't set up on Signals HQ yet (CRUNCHBASE_API_KEY).":e?.code==="not_granted"?"Only the Signals HQ team can run Crunchbase lookups.":e?.code==="rate_limited"?"Crunchbase is busy. Try again in a minute.":"Lookup failed"+(e?.message?": "+String(e.message).slice(0,160):".");}
+  };
+  box.querySelectorAll("[data-cbgo]").forEach(b=>b.onclick=ev=>{ev.preventDefault();run("");});
+  box.querySelectorAll("[data-cbpick]").forEach(b=>b.onclick=()=>run(b.dataset.cbpick));
+}
+
 /* ---------- add a company by hand, and change a rating (Signals HQ team only) ---------- */
 const RATINGS=["Promote","Review","Dismiss"];
 const canAddCo=()=>TEAM&&!asClient&&canWrite;
@@ -707,6 +752,7 @@ function drawLead(){
   ${pbSection(l)}
   <section class="panel" style="gap:8px"><h3>Why now ${(l.signals||[]).some(isCB)?'<span class="cbtag">Crunchbase</span>':""}</h3><p class="why" style="margin:0">${esc(l.whyNow)}</p>
    ${(l.signals||[]).map(s=>`<div class="sigline"><span class="stype">${esc(s.type)}</span><span>${esc(s.detail)}</span><small>${esc(dShort(s.date))}${s.source?" · "+(safeUrl(s.url)?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.source)}</a>`:esc(s.source)):""}</small></div>`).join("")}</section>
+  ${showCB()?`<section class="panel" style="gap:8px">${cbBlock(cbKeyOf(l),true)}</section>`:""}
   <section class="panel" style="gap:8px"><h3>Who to talk to</h3>
    ${(l.contacts||[]).length?`<div class="contacts">${l.contacts.map(c=>`<div class="person"><span class="av">${esc((c.name||"?").split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase())}</span><div><b>${esc(c.name)}</b><small>${esc(c.title||"")}</small><small>${[c.email&&(esc(c.email)+" "+emailBadge(c)),safeUrl(c.linkedin)?`<a href="${esc(c.linkedin)}" target="_blank" rel="noopener">LinkedIn</a>`:"",c.phone&&esc(c.phone)].filter(Boolean).join(" · ")}</small>${c.source?`<small>${esc(c.source)}</small>`:""}</div></div>`).join("")}</div>`:`<p class="muted" style="margin:0">Start with ${esc(l.firstContact||"the owner or general manager")}. ${l.warmPath?"Warm path: "+esc(l.warmPath):""}</p>`}
    <div class="ctl">${enr?`<span class="pill p-warn">Finding contacts (${esc(enr.status)})</span>`:`<button class="btn sm" type="button" id="lEnrich" ${canWrite?"":"disabled"}>Find contacts</button>`}<span class="toast" id="lEnT"></span></div></section>
@@ -723,6 +769,7 @@ function drawLead(){
   <div class="f"><label class="full">Notes<textarea id="lNotes" ${canWrite?"":"readonly"}>${esc(l.notes||"")}</textarea></label></div>
   <div class="ctl"><button class="btn" type="button" id="lSaveN" ${canWrite?"":"disabled"}>Save notes</button><span class="toast" id="lNT"></span></div>`;
   $("dClose").onclick=closeDrawer;
+  cbWire(d,cbKeyOf(l),l.company,l.domain);
   const upd=async(patch,el)=>{try{await db.collection("leads").doc(l._id).update({...patch,updatedAt:nowIso()});if(el)el.textContent="Saved";}catch(e){if(el)el.textContent=saveErr(e);}};
   $("lStage").onchange=e=>{const s=e.target.value;upd({stage:s,history:[...(l.history||[]),{s,at:nowIso()}]});};
   $("lSaveN").onclick=()=>upd({notes:$("lNotes").value},$("lNT"));
@@ -1724,6 +1771,7 @@ drawHead();draw();
   db.collection("leads").onSnapshot(snap=>{leads={};snap.docs.forEach(s=>leads[s.id]={_id:s.id,...s.data()});if(curLead&&!$("drawer").hidden&&document.activeElement?.closest?.("#drawer textarea,#drawer input.pbnote"))return;redraw();},()=>{});
   db.collection("runs").onSnapshot(snap=>{runs=snap.docs.map(s=>({_id:s.id,...s.data()}));redraw();},()=>{});
   db.collection("requests").onSnapshot(snap=>{reqs=snap.docs.map(s=>({_id:s.id,...s.data()}));redraw();},()=>{});
+  if(TEAM)db.collection("cbLookups").onSnapshot(snap=>{cbl={};snap.docs.forEach(x=>cbl[x.id]=x.data());redraw();},()=>{});
 })();
 </script>
 
